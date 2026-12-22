@@ -179,7 +179,7 @@ jobs:
             exiftool -a -G1 -s "$file" || true
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
-          if exiftool -a -G1 -s "$file" | grep -Ei 'software|xmp|iptc|comment|author|creator|provenance|maker|camera|artist|copyright'; then
+          if exiftool -a -G1 -s "$file" | grep -v -E '^\[(ICC|PNG|System|File|ExifTool)' | grep -Ei 'software|xmp|iptc|comment|author|creator|provenance|maker|camera|artist|copyright|description|title'; then
             echo "METADATA FOUND IN THE OUTPUT FILE"
             exit 1
           fi

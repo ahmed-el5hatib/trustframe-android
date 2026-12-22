@@ -1,6 +1,6 @@
-=== prove the stable key updates in place: build 0.1.7 (versionCode 7) with the same key, install over 0.1.6 ===
-14:        versionCode 7
-15:        versionName "0.1.7"
+=== a versionCode+1 build signed with the same key, over this one, no uninstall ===
+14:        versionCode 8
+15:        versionName "0.1.8"
 To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.7/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
 Daemon will be stopped at the end of the build 
 > Task :app:preBuild UP-TO-DATE
@@ -29,12 +29,12 @@ Caught exception: Already watching path: /home/runner/work/trustframe-android/tr
 > Task :app:compileDebugShaders NO-SOURCE
 > Task :app:generateDebugAssets UP-TO-DATE
 > Task :app:generateDebugPythonMiscAssets UP-TO-DATE
+> Task :app:processDebugManifestForPackage
 > Task :app:generateDebugPythonRequirementsAssets UP-TO-DATE
 > Task :app:generateDebugPythonSourceAssets UP-TO-DATE
 > Task :app:generateDebugPythonBuildAssets UP-TO-DATE
 > Task :app:mergeDebugAssets UP-TO-DATE
 > Task :app:compressDebugAssets UP-TO-DATE
-> Task :app:processDebugManifestForPackage
 > Task :app:desugarDebugFileDependencies UP-TO-DATE
 > Task :app:processDebugJavaRes NO-SOURCE
 > Task :app:mergeDebugJavaResource UP-TO-DATE
@@ -57,7 +57,7 @@ Caught exception: Already watching path: /home/runner/work/trustframe-android/tr
 > Task :app:packageDebug
 > Task :app:createDebugApkListingFileRedirect
 > Task :app:assembleDebug
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__reactivecircus_android-emulator-runner-1797973052993.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__reactivecircus_android-emulator-runner-1797974076080.json
 
 Deprecated Gradle features were used in this build, making it incompatible with Gradle 9.0.
 

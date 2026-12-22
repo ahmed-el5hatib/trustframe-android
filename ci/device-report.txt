@@ -1,5 +1,5 @@
 --------- beginning of main
---------- beginning of kernel
 --------- beginning of system
-12-22 20:58:00.783  5671  5745 I TrustFrame: REPORT_READY took_ms=3373 bytes=16387
-12-22 21:02:06.152 10882 10908 I TrustFrame: REPORT_READY took_ms=3407 bytes=16387
+--------- beginning of kernel
+12-22 21:15:06.726  5266  5297 I TrustFrame: REPORT_READY took_ms=4951 bytes=16387
+12-22 21:19:14.149 10720 10745 I TrustFrame: REPORT_READY took_ms=3314 bytes=16387

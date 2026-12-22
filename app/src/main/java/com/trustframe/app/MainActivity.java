@@ -59,6 +59,7 @@ public class MainActivity extends Activity {
     private final Handler ui = new Handler(Looper.getMainLooper());
 
     private Ui uiKit;
+    private boolean rtl;
     private TextView status;
     private TextView engineVersionLine;
     private LinearLayout analyzeScreen;
@@ -89,6 +90,7 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         uiKit = new Ui(this);
+        rtl = getResources().getConfiguration().getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
         getWindow().setStatusBarColor(Ui.PANEL);
         getWindow().setNavigationBarColor(Ui.PANEL);
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
@@ -201,9 +203,11 @@ public class MainActivity extends Activity {
 
         drawer = buildDrawer();
         drawer.setElevation(uiKit.dp(8));
-        drawer.setTranslationX(-uiKit.dp(300));
-        frame.addView(drawer, new FrameLayout.LayoutParams(uiKit.dp(300),
-                ViewGroup.LayoutParams.MATCH_PARENT));
+        drawer.setTranslationX(rtl ? uiKit.dp(300) : -uiKit.dp(300));
+        FrameLayout.LayoutParams drawerParams = new FrameLayout.LayoutParams(uiKit.dp(300),
+                ViewGroup.LayoutParams.MATCH_PARENT);
+        drawerParams.gravity = rtl ? Gravity.END : Gravity.START;
+        frame.addView(drawer, drawerParams);
 
         setContentView(frame);
         selectTab("analyze");
@@ -219,7 +223,7 @@ public class MainActivity extends Activity {
     }
 
     private void closeDrawer() {
-        drawer.animate().translationX(-uiKit.dp(300)).setDuration(160).start();
+        drawer.animate().translationX(rtl ? uiKit.dp(300) : -uiKit.dp(300)).setDuration(160).start();
         scrim.setVisibility(View.GONE);
     }
 
@@ -285,7 +289,7 @@ public class MainActivity extends Activity {
         accent.setVisibility(tab.equals(activeTab) ? View.VISIBLE : View.INVISIBLE);
         LinearLayout.LayoutParams accentParams = new LinearLayout.LayoutParams(
                 uiKit.dp(3), uiKit.dp(Ui.ROW));
-        row.addView(accent, accentParams);
+        row.addView(accent, 0, accentParams);
 
         row.setOnClickListener(v -> {
             selectTab(tab);

@@ -126,6 +126,7 @@ final class Ui {
         if (bold) {
             view.setTypeface(Typeface.DEFAULT_BOLD);
         }
+        view.setGravity(Gravity.START);
         return view;
     }
 

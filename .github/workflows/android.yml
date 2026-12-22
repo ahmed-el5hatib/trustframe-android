@@ -119,7 +119,11 @@ jobs:
           script: |
             adb install -r app/build/outputs/apk/debug/app-debug.apk
             adb shell am start -n com.trustframe.app/.MainActivity
+            adb shell getprop ro.product.model > device-model.txt
+            adb shell getprop ro.build.version.release >> device-model.txt
+            adb shell getprop ro.build.version.sdk >> device-model.txt
             sleep 8
+            adb exec-out screencap -p > app-screen.png
             adb shell dumpsys activity activities | grep -i trustframe || true
             adb logcat -c
             gradle --no-daemon :app:connectedDebugAndroidTest || echo "connected test exit $?"
@@ -134,7 +138,9 @@ jobs:
             {
               echo "## Report produced on the emulator"
               echo ""
-              echo "Device: $(adb shell getprop ro.product.model 2>/dev/null) / Android $(adb shell getprop ro.build.version.release 2>/dev/null)"
+              echo "Device: $(sed -n 1p device-model.txt 2>/dev/null) / Android $(sed -n 2p device-model.txt 2>/dev/null) / API $(sed -n 3p device-model.txt 2>/dev/null)"
+              echo ""
+              echo "Report line: $(grep REPORT_END device-report.txt | sed -n 's/.*TrustFrameTest: //p')"
               echo ""
               echo '```'
               sed -n 's/.*TrustFrameTest: //p' device-report.txt | grep -v "REPORT_START\|REPORT_END"
@@ -146,5 +152,8 @@ jobs:
         if: always()
         with:
           name: emulator-report
-          path: device-report.txt
+          path: |
+            device-report.txt
+            app-screen.png
+            device-model.txt
           if-no-files-found: warn

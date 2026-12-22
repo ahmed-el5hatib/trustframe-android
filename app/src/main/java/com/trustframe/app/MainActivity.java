@@ -260,11 +260,32 @@ public class MainActivity extends Activity {
             String json = runner.callAttr("analyze_json", file.getAbsolutePath(),
                     artifacts.getAbsolutePath()).toString();
             long took = System.currentTimeMillis() - started;
-            JSONObject report = new JSONObject(json);
+            JSONObject report = null;
+            try {
+                report = new JSONObject(json);
+            } catch (Throwable parseError) {
+                Log.i(TAG, "JSON_FAILED " + parseError);
+            }
+            String plain = null;
+            if (report == null) {
+                plain = runner.callAttr("analyze_text", file.getAbsolutePath(),
+                        artifacts.getAbsolutePath()).toString();
+            }
             Log.i(TAG, "REPORT_READY took_ms=" + took + " bytes=" + json.length());
+            final JSONObject parsed = report;
+            final String plainText = plain;
             ui.post(() -> {
-                render(report);
-                setStatus("Report ready in " + (took / 1000.0) + " s. Nothing left this device.");
+                try {
+                    if (parsed != null) {
+                        render(parsed);
+                    } else {
+                        renderPlain(plainText);
+                    }
+                    setStatus("Report ready in " + (took / 1000.0) + " s. Nothing left this device.");
+                } catch (Throwable layoutError) {
+                    Log.i(TAG, "LAYOUT_FAILED " + layoutError);
+                    setStatus("The report came back but could not be drawn: " + layoutError);
+                }
             });
         } catch (Throwable error) {
             Log.i(TAG, "REPORT_FAILED " + error);
@@ -390,6 +411,16 @@ public class MainActivity extends Activity {
         footer.addView(line("SHA-256 " + (fileInfo != null ? fileInfo.optString("sha256") : ""), MUTED, 10, false));
         footer.addView(line("Analysis ran on this device. Nothing was uploaded.", MUTED, 11, false));
         body.addView(footer);
+    }
+
+    private void renderPlain(String text) {
+        body.removeAllViews();
+        LinearLayout card = newCard();
+        TextView view = line(text == null ? "No report text." : text, TEXT, 11, false);
+        view.setTypeface(Typeface.MONOSPACE);
+        view.setTextIsSelectable(true);
+        card.addView(view);
+        body.addView(card);
     }
 
     private LinearLayout numberBlock(String label, int percent, int color) {

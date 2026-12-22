@@ -11,8 +11,8 @@ android {
         applicationId "com.trustframe.app"
         minSdk 24
         targetSdk 34
-        versionCode 5
-        versionName "0.1.5"
+        versionCode 6
+        versionName "0.1.6"
         // Without this AGP falls back to the old InstrumentationTestRunner, which
         // cannot run JUnit4/AndroidJUnit4 classes: the device then reports "0 tests".
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
@@ -30,8 +30,28 @@ android {
         }
     }
 
+    // One stable key for every build, so a new APK installs over the old one.
+    // The keystore and its password come from repository secrets, never from the repo.
+    signingConfigs {
+        stable {
+            def storePath = System.getenv("TF_KEYSTORE_PATH")
+            if (storePath) {
+                storeFile file(storePath)
+                storePassword System.getenv("TF_KEYSTORE_PASSWORD")
+                keyAlias "trustframe"
+                keyPassword System.getenv("TF_KEYSTORE_PASSWORD")
+                storeType "JKS"
+            }
+        }
+    }
+
     buildTypes {
-        debug { minifyEnabled false }
+        debug {
+            minifyEnabled false
+            if (System.getenv("TF_KEYSTORE_PATH")) {
+                signingConfig signingConfigs.stable
+            }
+        }
         release { minifyEnabled false }
     }
 

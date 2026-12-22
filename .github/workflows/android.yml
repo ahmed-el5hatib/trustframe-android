@@ -152,7 +152,8 @@ jobs:
             cat device-files.txt
             adb logcat -d -s TrustFrame:* > app-log.txt || true
             adb shell dumpsys activity activities | grep -i trustframe || true
-            gradle --no-daemon :app:connectedDebugAndroidTest || echo "connected test exit $?"
+            gradle --no-daemon :app:connectedDebugAndroidTest > connected-test.txt 2>&1 || echo "connected test exit $?"
+            tail -40 connected-test.txt
             adb logcat -d -s TrustFrameTest:* > device-report.txt || true
             cat device-report.txt
             adb logcat -d > full-logcat.txt || true
@@ -161,14 +162,21 @@ jobs:
       - name: Say why there was no report
         if: always()
         run: |
-          if [ -f full-logcat.txt ] && ! grep -q REPORT_END device-report.txt 2>/dev/null; then
+          if ! grep -q REPORT_END device-report.txt 2>/dev/null; then
             {
               echo "## No report from the emulator"
               echo ""
+              echo "connected test output (tail):"
               echo "```"
-              grep -i -A 14 "AndroidRuntime\|FATAL EXCEPTION" full-logcat.txt | tail -90 || echo "(no crash lines)"
-              echo "--- app lines ---"
-              grep -i "TrustFrame" full-logcat.txt | tail -40 || echo "(no app lines)"
+              tail -60 connected-test.txt 2>/dev/null || echo "(no test output)"
+              echo "```"
+              echo "app lines:"
+              echo "```"
+              grep -i "TrustFrame" full-logcat.txt 2>/dev/null | tail -30 || echo "(no app lines)"
+              echo "```"
+              echo "crash lines:"
+              echo "```"
+              grep -i -A 10 "AndroidRuntime\|FATAL EXCEPTION" full-logcat.txt 2>/dev/null | tail -60 || echo "(none)"
               echo "```"
             } >> "$GITHUB_STEP_SUMMARY"
           fi
@@ -258,6 +266,7 @@ jobs:
           path: |
             device-report.txt
             full-logcat.txt
+            connected-test.txt
             app-screen.png
             app-screen-layers.png
             analyze.png

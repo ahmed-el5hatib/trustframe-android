@@ -139,7 +139,9 @@ jobs:
             adb shell input swipe 540 500 540 1900 300
             sleep 2
             adb exec-out screencap -p > sanitize-screen.png
-            adb pull /sdcard/Android/data/com.trustframe.app/files/sanitized sanitized-output || true
+            adb shell run-as com.trustframe.app ls -l /sdcard/Android/data/com.trustframe.app/files/sanitized > device-files.txt || true
+            adb shell run-as com.trustframe.app cat /sdcard/Android/data/com.trustframe.app/files/sanitized/sample-photo-rebuilt.png > sanitized-output.png || true
+            cat device-files.txt
             adb logcat -d -s TrustFrame:* > app-log.txt || true
             adb shell dumpsys activity activities | grep -i trustframe || true
             gradle --no-daemon :app:connectedDebugAndroidTest || echo "connected test exit $?"
@@ -153,10 +155,18 @@ jobs:
           set -euo pipefail
           sudo apt-get update -qq
           sudo apt-get install -y -qq libimage-exiftool-perl
-          file=$(find sanitized-output -type f | head -1)
+          file=$(ls -1 sanitized-output.png 2>/dev/null || true)
           echo "sanitized file: $file"
-          if [ -z "$file" ]; then
-            echo "No sanitized output was pulled from the device." >> "$GITHUB_STEP_SUMMARY"
+          cat device-files.txt || true
+          if [ ! -s "$file" ]; then
+            {
+              echo "## Sanitized output: not retrieved"
+              echo ""
+              echo "The device did not hand back a sanitized file. Device listing:"
+              echo '```'
+              cat device-files.txt 2>/dev/null || echo "(no listing)"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
           {

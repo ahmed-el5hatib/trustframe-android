@@ -118,14 +118,22 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: |
             adb install -r app/build/outputs/apk/debug/app-debug.apk
-            adb shell am start -n com.trustframe.app/.MainActivity
             adb shell getprop ro.product.model > device-model.txt
             adb shell getprop ro.build.version.release >> device-model.txt
             adb shell getprop ro.build.version.sdk >> device-model.txt
-            sleep 8
-            adb exec-out screencap -p > app-screen.png
-            adb shell dumpsys activity activities | grep -i trustframe || true
+            adb shell wm size 1080x2400
+            adb shell wm density 420
+            sleep 2
             adb logcat -c
+            adb shell am start -n com.trustframe.app/.MainActivity --ez auto_sample true
+            for i in $(seq 1 90); do adb logcat -d -s TrustFrame:* | grep -q REPORT_READY && break; sleep 1; done
+            sleep 2
+            adb exec-out screencap -p > app-screen.png
+            adb shell input swipe 540 1900 540 500 300
+            sleep 2
+            adb exec-out screencap -p > app-screen-layers.png
+            adb logcat -d -s TrustFrame:* > app-log.txt || true
+            adb shell dumpsys activity activities | grep -i trustframe || true
             gradle --no-daemon :app:connectedDebugAndroidTest || echo "connected test exit $?"
             adb logcat -d -s TrustFrameTest:* > device-report.txt || true
             cat device-report.txt
@@ -154,6 +162,7 @@ jobs:
           if [ -f app-screen.png ]; then
             mkdir -p ci
             cp app-screen.png ci/app-screen.png
+            cp app-screen-layers.png ci/app-screen-layers.png 2>/dev/null || true
             cp device-report.txt ci/device-report.txt 2>/dev/null || true
             cp device-model.txt ci/device-model.txt 2>/dev/null || true
             git config user.name "trustframe-ci"
@@ -170,5 +179,7 @@ jobs:
           path: |
             device-report.txt
             app-screen.png
+            app-screen-layers.png
+            app-log.txt
             device-model.txt
           if-no-files-found: warn

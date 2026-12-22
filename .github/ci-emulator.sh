@@ -45,37 +45,33 @@ adb shell wm density 420
 wake
 sleep 2
 
-echo "=== install the previous release (0.1.5) ===" | tee install-old.txt
+echo "=== install the previous release ===" | tee install-old.txt
 adb install -r previous.apk >> install-old.txt 2>&1
 adb shell dumpsys package "$PKG" | grep -E "versionName|versionCode" > version-old.txt
 cat version-old.txt
 
-echo "=== the new build over 0.1.5 without uninstalling (expected to fail: 0.1.5 was signed by a throwaway key) ===" | tee install-new.txt
+echo "=== the new build over it, no uninstall ===" | tee install-new.txt
 adb install -r "$APK6" >> install-new.txt 2>&1
 adb shell dumpsys package "$PKG" | grep -E "versionName|versionCode" > version-new.txt
 cat version-new.txt
 
-echo "=== one uninstall, then the new build ===" | tee uninstall-new.txt
-adb uninstall "$PKG" >> uninstall-new.txt 2>&1
-adb install "$APK6" >> uninstall-new.txt 2>&1
-adb shell dumpsys package "$PKG" | grep -E "versionName|versionCode" >> uninstall-new.txt
-cat uninstall-new.txt
-
-echo "=== prove the stable key updates in place: build 0.1.7 (versionCode 7) with the same key, install over 0.1.6 ===" | tee update-install.txt
+echo "=== a versionCode+1 build signed with the same key, over this one, no uninstall ===" | tee update-install.txt
 if [ -n "$TF_KEYSTORE_PASSWORD" ]; then
-  sed -i 's/versionCode 6/versionCode 7/; s/versionName "0.1.6"/versionName "0.1.7"/' app/build.gradle
+  CUR=$(grep -m1 'versionCode' app/build.gradle | tr -dc '0-9')
+  NEXT=$((CUR+1))
+  sed -i "s/versionCode $CUR/versionCode $NEXT/; s/versionName \"[0-9.]*\"/versionName \"0.1.$NEXT\"/" app/build.gradle
   grep -n "versionCode\|versionName" app/build.gradle >> update-install.txt
   gradle --no-daemon :app:assembleDebug >> update-install.txt 2>&1
   cp "$APK" "$APK7"
   adb install -r "$APK7" >> update-install.txt 2>&1
   adb shell dumpsys package "$PKG" | grep -E "versionName|versionCode" > update-version.txt
   cat update-version.txt
-  cat update-install.txt | tail -5
+  tail -3 update-install.txt
 else
   echo "no signing password in this step: the in-place update proof is skipped" | tee update-install.txt
 fi
 
-echo "=== back to 0.1.6 for the screenshots ==="
+echo "=== back to this release for the screenshots ==="
 adb uninstall "$PKG"
 adb install "$APK6"
 adb shell dumpsys package "$PKG" | grep -E "versionName|versionCode"

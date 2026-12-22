@@ -150,71 +150,7 @@ jobs:
           arch: x86_64
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -skin 1080x2400
-          script: |
-            adb install -r previous.apk > install-old.txt 2>&1 || true
-            cat install-old.txt
-            adb shell dumpsys package com.trustframe.app | grep -E "versionName|versionCode" > version-old.txt || true
-            cat version-old.txt
-            adb install -r app/build/outputs/apk/debug/app-debug.apk > install-new.txt 2>&1 || true
-            cat install-new.txt
-            adb shell dumpsys package com.trustframe.app | grep -E "versionName|versionCode" > version-new.txt || true
-            cat version-new.txt
-            adb shell getprop ro.product.model > device-model.txt || true
-            adb shell getprop ro.build.version.release >> device-model.txt || true
-            adb shell getprop ro.build.version.sdk >> device-model.txt || true
-            adb shell wm size 1080x2400 || true
-            adb shell wm density 420 || true
-            sleep 2
-            adb logcat -c || true
-            adb shell am start -n com.trustframe.app/.MainActivity --ez auto_sample true || true
-            for i in $(seq 1 90); do adb logcat -d -s TrustFrame:* | grep -q REPORT_READY && break; sleep 1; done
-            sleep 2
-            adb exec-out screencap -p > analyze.png || true
-            adb shell input swipe 540 1900 540 600 300 || true
-            sleep 2
-            adb exec-out screencap -p > analyze-layers.png || true
-            adb shell am force-stop com.trustframe.app || true
-            sleep 1
-            adb shell am start -n com.trustframe.app/.MainActivity --ez auto_tab sanitize --es auto_sanitize roundtrip || true
-            for i in $(seq 1 150); do adb logcat -d -s TrustFrame:* | grep -q SANITIZE_READY && break; sleep 1; done
-            sleep 2
-            adb exec-out screencap -p > sanitize-tab.png || true
-            adb shell input swipe 540 1900 540 600 300 || true
-            sleep 2
-            adb exec-out screencap -p > sanitize-download.png || true
-            adb shell am force-stop com.trustframe.app || true
-            sleep 1
-            adb shell am start -n com.trustframe.app/.MainActivity --ez auto_drawer true || true
-            sleep 4
-            adb exec-out screencap -p > drawer.png || true
-            adb shell am force-stop com.trustframe.app || true
-            sleep 1
-            adb shell am start -n com.trustframe.app/.MainActivity --ez auto_tab sanitize --ez auto_drawer true || true
-            sleep 4
-            adb exec-out screencap -p > drawer-selected.png || true
-            adb root || true
-            sleep 3
-            adb shell setprop persist.sys.locale ar-EG || true
-            adb shell setprop persist.sys.language ar || true
-            adb shell setprop persist.sys.country EG || true
-            adb shell stop || true
-            adb shell start || true
-            sleep 35
-            adb shell am start -n com.trustframe.app/.MainActivity --ez auto_tab sanitize --ez auto_drawer true || true
-            sleep 6
-            adb exec-out screencap -p > drawer-rtl.png || true
-            adb shell input tap 900 1200 || true
-            sleep 3
-            adb exec-out screencap -p > sanitize-rtl.png || true
-            adb shell am force-stop com.trustframe.app || true
-            sleep 1
-            adb shell am start -n com.trustframe.app/.MainActivity --ez auto_sample true || true
-            for i in $(seq 1 90); do adb logcat -d -s TrustFrame:* | grep -q REPORT_READY && break; sleep 1; done
-            sleep 2
-            adb exec-out screencap -p > analyze-rtl.png || true
-            adb logcat -d > full-logcat.txt || true
-            adb logcat -d -s TrustFrameTest:* > device-report.txt || true
-            ls -la *.png
+          script: bash .github/ci-emulator.sh
 
       - name: Show the upgrade-in-place result
         if: always()
@@ -329,7 +265,6 @@ jobs:
             cp sanitize-tab.png ci/sanitize-tab.png 2>/dev/null || true
             cp sanitize-download.png ci/sanitize-download.png 2>/dev/null || true
             cp drawer.png ci/drawer.png 2>/dev/null || true
-            cp drawer-selected.png ci/drawer-selected.png 2>/dev/null || true
             cp drawer-rtl.png ci/drawer-rtl.png 2>/dev/null || true
             cp sanitize-rtl.png ci/sanitize-rtl.png 2>/dev/null || true
             cp analyze-rtl.png ci/analyze-rtl.png 2>/dev/null || true
@@ -359,7 +294,6 @@ jobs:
             sanitize-tab.png
             sanitize-download.png
             drawer.png
-            drawer-selected.png
             drawer-rtl.png
             sanitize-rtl.png
             analyze-rtl.png

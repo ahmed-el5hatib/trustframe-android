@@ -62,6 +62,7 @@ public class MainActivity extends Activity {
     private boolean rtl;
     private TextView status;
     private TextView engineVersionLine;
+    private TextView drawerEngineLine;
     private LinearLayout analyzeScreen;
     private LinearLayout sanitizeScreen;
     private LinearLayout settingsScreen;
@@ -104,6 +105,9 @@ public class MainActivity extends Activity {
                 String version = Python.getInstance().getModule("runner").callAttr("version").toString();
                 ui.post(() -> {
                     setStatus("Engine " + version + " ready. Everything runs on this device.");
+                    if (drawerEngineLine != null) {
+                        drawerEngineLine.setText("TrustFrame " + appVersionName() + "  ·  engine " + version);
+                    }
                     if (engineVersionLine != null) {
                         engineVersionLine.setText("Version: " + version);
                     }
@@ -261,6 +265,21 @@ public class MainActivity extends Activity {
         View spacer = new View(this);
         panel.addView(spacer, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        // The drawer used to end in an empty band. Say what this build actually is instead.
+        LinearLayout band = uiKit.vertical();
+        band.setPadding(uiKit.dp(Ui.S6), 0, uiKit.dp(Ui.S4), uiKit.dp(Ui.S6));
+        drawerEngineLine = uiKit.text("TrustFrame " + appVersionName() + "  ·  engine starting",
+                Ui.CAPTION, Ui.MUTED, false);
+        drawerEngineLine.setGravity(Gravity.START);
+        band.addView(drawerEngineLine);
+        TextView bandNote = uiKit.text("No account. Nothing leaves the phone.",
+                Ui.CAPTION, Ui.MUTED, false);
+        bandNote.setGravity(Gravity.START);
+        bandNote.setPadding(0, uiKit.dp(2), 0, 0);
+        band.addView(bandNote);
+        panel.addView(band);
+        panel.addView(uiKit.divider());
 
         panel.addView(uiKit.divider());
         panel.addView(navRow("Settings", R.drawable.ic_settings, "settings"));
@@ -719,6 +738,8 @@ public class MainActivity extends Activity {
 
             TextView mark = uiKit.text(selected ? "SELECTED" : "", Ui.CAPTION,
                     selected ? Ui.NAVY : Ui.MUTED, true);
+            mark.setGravity(Gravity.START);
+            mark.setPaddingRelative(uiKit.dp(Ui.S3), 0, 0, 0);
             row.addView(mark);
 
             row.setOnClickListener(v -> {
@@ -1037,6 +1058,14 @@ public class MainActivity extends Activity {
         privacy.addView(privacyLine);
         screen.addView(privacy);
         return screen;
+    }
+
+    private String appVersionName() {
+        try {
+            return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (Throwable error) {
+            return "";
+        }
     }
 
     private String engineVersionText() {

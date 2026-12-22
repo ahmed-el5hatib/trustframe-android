@@ -62,5 +62,11 @@ def analyze_text(path, artifact_dir):
     return "\n".join(out)
 
 
+def sanitize_json(path, out_dir, mode):
+    """Run one Sanitize mode on the device and return what it did, as JSON."""
+    import sanitize_modes
+    return sanitize_modes.apply_json(path, out_dir, mode)
+
+
 def version():
     return ENGINE_VERSION

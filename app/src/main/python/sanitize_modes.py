@@ -124,6 +124,10 @@ def apply(path, out_dir, mode):
                       "detail": "Final JPEG at quality 92, 4:2:0, so the saved file carries nothing else."})
         visual = first.get("visual")
 
+    # The engine says this when there was nothing to strip; it is a statement, not a removed item.
+    placeholder = "No metadata was present to remove"
+    removed = [item for item in removed if not str(item).startswith(placeholder)]
+
     after = analyze_file(out_path, artifact_dir=out_dir)
 
     note = ("Metadata removal changes what the file declares about itself. It does not make "

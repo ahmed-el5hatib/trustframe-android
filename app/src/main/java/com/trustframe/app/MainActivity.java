@@ -25,10 +25,18 @@ import com.chaquo.python.android.AndroidPlatform;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.FileReader;
+import java.io.FileWriter;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -56,6 +64,9 @@ public class MainActivity extends Activity {
 
     private TextView status;
     private LinearLayout body;
+    private LinearLayout sanitizeResult;
+    private String pendingSanitize;
+    private File currentFile;
     private float density;
 
     @Override
@@ -79,6 +90,11 @@ public class MainActivity extends Activity {
             }
         });
 
+        String autoSanitize = getIntent() == null ? null
+                : getIntent().getStringExtra("auto_sanitize");
+        if (autoSanitize != null && autoSanitize.length() > 0) {
+            pendingSanitize = autoSanitize;
+        }
         if (getIntent() != null && getIntent().getBooleanExtra("auto_sample", false)) {
             analyzeSample();
         }
@@ -254,6 +270,7 @@ public class MainActivity extends Activity {
     }
 
     private void runReport(File file) {
+        currentFile = file;
         try {
             File artifacts = new File(getCacheDir(), "artifacts");
             if (!artifacts.exists() && !artifacts.mkdirs()) {
@@ -286,6 +303,11 @@ public class MainActivity extends Activity {
                         renderPlain(plainText);
                     }
                     setStatus("Report ready in " + (took / 1000.0) + " s. Nothing left this device.");
+                    if (pendingSanitize != null) {
+                        String mode = pendingSanitize;
+                        pendingSanitize = null;
+                        runSanitize(mode);
+                    }
                 } catch (Throwable layoutError) {
                     Log.i(TAG, "LAYOUT_FAILED " + layoutError);
                     setStatus("The report came back but could not be drawn: " + layoutError);
@@ -425,6 +447,8 @@ public class MainActivity extends Activity {
         footer.addView(line("SHA-256 " + (fileInfo != null ? fileInfo.optString("sha256") : ""), MUTED, 10, false));
         footer.addView(line("Analysis ran on this device. Nothing was uploaded.", MUTED, 11, false));
         body.addView(footer);
+
+        addSanitizeCard();
     }
 
     private void renderPlain(String text) {
@@ -435,6 +459,240 @@ public class MainActivity extends Activity {
         view.setTextIsSelectable(true);
         card.addView(view);
         body.addView(card);
+    }
+
+    // ---------------------------------------------------------------- sanitize
+
+    private void addSanitizeCard() {
+        LinearLayout card = newCard();
+        card.addView(line("Sanitize this file", TEXT, 15, true));
+        TextView explain = line("Four separate actions. Each one writes a new file and says exactly what it did.",
+                MUTED, 12, false);
+        explain.setPadding(0, dp(4), 0, dp(10));
+        card.addView(explain);
+
+        String[] modes = {"strip_metadata", "reencode", "roundtrip", "reset"};
+        String[] labels = {"STRIP METADATA", "RE-ENCODE", "ROUNDTRIP", "RESET (ALL)"};
+
+        LinearLayout rowOne = new LinearLayout(this);
+        rowOne.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout rowTwo = new LinearLayout(this);
+        rowTwo.setOrientation(LinearLayout.HORIZONTAL);
+        rowTwo.setPadding(0, dp(8), 0, 0);
+
+        for (int i = 0; i < modes.length; i++) {
+            final String mode = modes[i];
+            Button button = new Button(this);
+            button.setText(labels[i]);
+            button.setTextSize(11);
+            button.setAllCaps(true);
+            button.setPadding(0, 0, 0, 0);
+            button.setIncludeFontPadding(false);
+            button.setTextColor(TEXT);
+            button.setBackground(outline());
+            button.setOnClickListener(v -> runSanitize(mode));
+            LinearLayout.LayoutParams params =
+                    new LinearLayout.LayoutParams(0, dp(44), 1f);
+            if (i % 2 == 1) {
+                params.setMargins(dp(8), 0, 0, 0);
+            }
+            if (i < 2) {
+                rowOne.addView(button, params);
+            } else {
+                rowTwo.addView(button, params);
+            }
+        }
+        card.addView(rowOne);
+        card.addView(rowTwo);
+
+        TextView roundtripNote = line("Roundtrip and Reset change the pixels, not only the file: they destroy "
+                + "evidence, and our own detector reports a resampling trace on the result.", MUTED, 11, false);
+        roundtripNote.setPadding(0, dp(10), 0, 0);
+        card.addView(roundtripNote);
+
+        body.addView(card);
+
+        sanitizeResult = new LinearLayout(this);
+        sanitizeResult.setOrientation(LinearLayout.VERTICAL);
+        body.addView(sanitizeResult);
+    }
+
+    private void runSanitize(String mode) {
+        if (currentFile == null) {
+            setStatus("Analyse a file first.");
+            return;
+        }
+        final File source = currentFile;
+        setStatus("Sanitizing (" + mode.replace("_", " ") + ")…");
+        worker.execute(() -> {
+            try {
+                File outDir = getExternalFilesDir(null);
+                if (outDir == null) {
+                    outDir = getCacheDir();
+                }
+                File target = new File(outDir, "sanitized");
+                if (!target.exists() && !target.mkdirs()) {
+                    throw new IllegalStateException("could not create " + target);
+                }
+                long started = System.currentTimeMillis();
+                PyObject runner = Python.getInstance().getModule("runner");
+                String json = runner.callAttr("sanitize_json", source.getAbsolutePath(),
+                        target.getAbsolutePath(), mode).toString();
+                long took = System.currentTimeMillis() - started;
+                JSONObject result = new JSONObject(json);
+                Log.i(TAG, "SANITIZE_READY mode=" + mode + " took_ms=" + took);
+                ui.post(() -> {
+                    try {
+                        renderSanitizeResult(result, took);
+                        setStatus("Sanitize done in " + (took / 1000.0) + " s. Nothing left this device.");
+                    } catch (Throwable layoutError) {
+                        Log.i(TAG, "SANITIZE_LAYOUT_FAILED " + layoutError);
+                        setStatus("Sanitize ran but the result could not be drawn: " + layoutError);
+                    }
+                });
+            } catch (Throwable error) {
+                Log.i(TAG, "SANITIZE_FAILED " + error);
+                ui.post(() -> setStatus("Sanitize failed: " + error));
+            }
+        });
+    }
+
+    private File sanitizeLogFile() {
+        return new File(getFilesDir(), "sanitize-log.jsonl");
+    }
+
+    /** The in-app record: one line per run, so what happened to a file can be read back later. */
+    private void appendSanitizeLog(JSONObject result) {
+        try {
+            JSONObject entry = new JSONObject();
+            entry.put("at", new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(new Date()));
+            entry.put("mode", result.optString("mode"));
+            entry.put("label", result.optString("label"));
+            entry.put("output", result.optString("output_name"));
+            JSONArray actions = new JSONArray();
+            JSONArray steps = result.optJSONArray("steps");
+            for (int i = 0; steps != null && i < steps.length(); i++) {
+                actions.put(steps.getJSONObject(i).optString("action"));
+            }
+            entry.put("steps", actions);
+            try (FileWriter writer = new FileWriter(sanitizeLogFile(), true)) {
+                writer.write(entry.toString());
+                writer.write("\n");
+            }
+        } catch (Throwable ignored) {
+            Log.i(TAG, "SANITIZE_LOG_FAILED");
+        }
+    }
+
+    private void addRecentRuns(LinearLayout card) {
+        File file = sanitizeLogFile();
+        if (!file.exists()) {
+            return;
+        }
+        List<String> lines = new ArrayList<>();
+        try (BufferedReader reader = new BufferedReader(new FileReader(file))) {
+            String text;
+            while ((text = reader.readLine()) != null) {
+                if (text.trim().length() > 0) {
+                    lines.add(text);
+                }
+            }
+        } catch (Throwable error) {
+            return;
+        }
+        if (lines.isEmpty()) {
+            return;
+        }
+        TextView title = line("Earlier runs on this device", TEXT, 12, true);
+        title.setPadding(0, dp(12), 0, 0);
+        card.addView(title);
+        int shown = 0;
+        for (int i = lines.size() - 1; i >= 0 && shown < 4; i--, shown++) {
+            try {
+                JSONObject entry = new JSONObject(lines.get(i));
+                JSONArray actions = entry.optJSONArray("steps");
+                StringBuilder chain = new StringBuilder();
+                for (int k = 0; actions != null && k < actions.length(); k++) {
+                    if (k > 0) {
+                        chain.append(" > ");
+                    }
+                    chain.append(actions.optString(k));
+                }
+                TextView row = line(entry.optString("at") + "  " + entry.optString("label") + ": "
+                        + chain, MUTED, 10, false);
+                row.setPadding(dp(8), dp(3), 0, 0);
+                card.addView(row);
+            } catch (Throwable ignored) {
+                // A damaged line is skipped rather than breaking the screen.
+            }
+        }
+    }
+
+    private void renderSanitizeResult(JSONObject result, long took) throws Exception {
+        appendSanitizeLog(result);
+        sanitizeResult.removeAllViews();
+        LinearLayout card = newCard();
+
+        card.addView(line("Sanitize — " + result.optString("label"), TEXT, 15, true));
+        TextView detail = line(result.optString("detail"), MUTED, 12, false);
+        detail.setPadding(0, dp(4), 0, dp(8));
+        card.addView(detail);
+
+        card.addView(line("What was done", TEXT, 12, true));
+        JSONArray steps = result.optJSONArray("steps");
+        for (int i = 0; steps != null && i < steps.length(); i++) {
+            JSONObject step = steps.getJSONObject(i);
+            TextView action = line((i + 1) + ". " + step.optString("action"), TEXT, 12, false);
+            action.setPadding(0, dp(6), 0, 0);
+            card.addView(action);
+            TextView stepDetail = line(step.optString("detail"), MUTED, 11, false);
+            stepDetail.setPadding(dp(12), dp(2), 0, 0);
+            card.addView(stepDetail);
+        }
+
+        JSONArray removed = result.optJSONArray("removed");
+        if (removed != null && removed.length() > 0) {
+            TextView removedTitle = line("Removed from the file", TEXT, 12, true);
+            removedTitle.setPadding(0, dp(10), 0, 0);
+            card.addView(removedTitle);
+            for (int i = 0; i < removed.length(); i++) {
+                TextView item = line("– " + removed.optString(i), MUTED, 11, false);
+                item.setPadding(dp(12), dp(2), 0, 0);
+                card.addView(item);
+            }
+        }
+
+        JSONObject before = result.optJSONObject("before");
+        JSONObject after = result.optJSONObject("after");
+        if (before != null && after != null) {
+            TextView comparison = line("Before: AI-generated " + before.optInt("generated_pct")
+                    + "% — " + before.optString("verdict"), MUTED, 11, false);
+            comparison.setPadding(0, dp(10), 0, 0);
+            card.addView(comparison);
+            TextView comparisonAfter = line("After: AI-generated " + after.optInt("generated_pct")
+                    + "% — " + after.optString("verdict"), MUTED, 11, false);
+            card.addView(comparisonAfter);
+        }
+
+        if (result.optBoolean("pixels_changed")) {
+            TextView warn = line("Pixels changed", WARN, 12, true);
+            warn.setPadding(0, dp(10), 0, 0);
+            card.addView(warn);
+        }
+
+        TextView note = line(result.optString("note"), MUTED, 11, false);
+        note.setPadding(0, dp(8), 0, 0);
+        card.addView(note);
+
+        TextView output = line("New file: " + result.optString("output_name"), TEXT, 11, false);
+        output.setPadding(0, dp(8), 0, 0);
+        card.addView(output);
+        TextView outputPath = line(result.optString("output"), MUTED, 10, false);
+        outputPath.setTextIsSelectable(true);
+        card.addView(outputPath);
+
+        addRecentRuns(card);
+        sanitizeResult.addView(card);
     }
 
     private LinearLayout numberBlock(String label, int percent, int color) {

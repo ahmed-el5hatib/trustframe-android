@@ -132,7 +132,7 @@ jobs:
         run: |
           set -euo pipefail
           curl -sSL -o previous.apk \
-            https://github.com/ahmed-el5hatib/trustframe-android/releases/download/android-v0.1.5/app-debug.apk
+            https://github.com/ahmed-el5hatib/trustframe-android/releases/download/android-v0.1.6/app-debug.apk
           ls -l previous.apk
 
       - name: Run the app and the engine test on an emulator
@@ -244,19 +244,28 @@ jobs:
       - name: Put the device report in the run summary
         if: always()
         run: |
+          set +e
           if [ -s device-report.txt ]; then
             {
               echo "## Report produced on the emulator"
               echo ""
               echo "Device: $(sed -n 1p device-model.txt 2>/dev/null) / Android $(sed -n 2p device-model.txt 2>/dev/null) / API $(sed -n 3p device-model.txt 2>/dev/null)"
               echo ""
-              echo "Report line: $(grep REPORT_END device-report.txt | sed -n 's/.*TrustFrameTest: //p')"
-              echo ""
               echo '```'
-              sed -n 's/.*TrustFrameTest: //p' device-report.txt | grep -v "REPORT_START\|REPORT_END"
+              grep -E "REPORT_READY|REPORT_END|REPORT_FAILED" device-report.txt | tail -20
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
           fi
+          if [ -s version-new.txt ]; then
+            {
+              echo "## Version on the device after the update"
+              echo ""
+              echo '```'
+              cat version-old.txt version-new.txt update-version.txt 2>/dev/null
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit 0
 
       - name: Publish the device screenshot to the repository
         if: always()

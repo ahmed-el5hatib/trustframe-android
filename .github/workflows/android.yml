@@ -258,8 +258,12 @@ jobs:
       - name: Publish the device screenshot to the repository
         if: always()
         run: |
-          if [ -f app-screen.png ]; then
+          if [ -s install-new.txt ]; then
             mkdir -p ci
+            cp install-old.txt ci/install-old.txt 2>/dev/null || true
+            cp install-new.txt ci/install-new.txt 2>/dev/null || true
+            cp version-old.txt ci/version-old.txt 2>/dev/null || true
+            cp version-new.txt ci/version-new.txt 2>/dev/null || true
             cp analyze.png ci/analyze.png 2>/dev/null || true
             cp analyze-layers.png ci/analyze-layers.png 2>/dev/null || true
             cp sanitize-tab.png ci/sanitize-tab.png 2>/dev/null || true
@@ -274,7 +278,10 @@ jobs:
             git config user.email "ci@users.noreply.github.com"
             git add ci
             git commit -m "ci: device screenshot and report from ${GITHUB_SHA::7}" || true
-            git push
+            git push origin HEAD:main
+          else
+            echo "no install-new.txt: the device pass produced no proof"
+            exit 1
           fi
 
       - uses: actions/upload-artifact@v4

@@ -206,7 +206,7 @@ public class MainActivity extends Activity {
         drawer.setTranslationX(rtl ? uiKit.dp(300) : -uiKit.dp(300));
         FrameLayout.LayoutParams drawerParams = new FrameLayout.LayoutParams(uiKit.dp(300),
                 ViewGroup.LayoutParams.MATCH_PARENT);
-        drawerParams.gravity = rtl ? Gravity.END : Gravity.START;
+        drawerParams.gravity = Gravity.START;
         frame.addView(drawer, drawerParams);
 
         setContentView(frame);
@@ -244,9 +244,12 @@ public class MainActivity extends Activity {
 
         LinearLayout header = uiKit.vertical();
         header.setPadding(uiKit.dp(Ui.S6), uiKit.dp(Ui.S6), uiKit.dp(Ui.S4), uiKit.dp(Ui.S4));
-        header.addView(uiKit.text("TrustFrame", Ui.TITLE, Ui.INK, true));
+        TextView title = uiKit.text("TrustFrame", Ui.TITLE, Ui.INK, true);
+        title.setGravity(Gravity.START);
+        header.addView(title);
         TextView promise = uiKit.text("Image evidence report, entirely on this device.",
                 Ui.SECONDARY, Ui.MUTED, false);
+        promise.setGravity(Gravity.START);
         promise.setPadding(0, uiKit.dp(Ui.S1), 0, 0);
         header.addView(promise);
         panel.addView(header);
@@ -265,7 +268,8 @@ public class MainActivity extends Activity {
 
         TextView foot = uiKit.text("No account. No upload. Nothing leaves the phone.",
                 Ui.CAPTION, Ui.MUTED, false);
-        foot.setPadding(uiKit.dp(Ui.S6), uiKit.dp(Ui.S2), uiKit.dp(Ui.S4), uiKit.dp(Ui.S6));
+        foot.setGravity(Gravity.START);
+        foot.setPaddingRelative(uiKit.dp(Ui.S6), uiKit.dp(Ui.S2), uiKit.dp(Ui.S4), uiKit.dp(Ui.S6));
         panel.addView(foot);
         return panel;
     }
@@ -281,7 +285,8 @@ public class MainActivity extends Activity {
 
         TextView text = uiKit.text(label, Ui.BODY, tab.equals(activeTab) ? Ui.NAVY : Ui.INK2,
                 tab.equals(activeTab));
-        text.setPadding(uiKit.dp(Ui.S3), 0, 0, 0);
+        text.setGravity(Gravity.START);
+        text.setPaddingRelative(uiKit.dp(Ui.S3), 0, 0, 0);
         row.addView(text, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         View accent = new View(this);

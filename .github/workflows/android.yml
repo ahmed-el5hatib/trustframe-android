@@ -148,6 +148,21 @@ jobs:
             } >> "$GITHUB_STEP_SUMMARY"
           fi
 
+      - name: Publish the device screenshot to the repository
+        if: always()
+        run: |
+          if [ -f app-screen.png ]; then
+            mkdir -p ci
+            cp app-screen.png ci/app-screen.png
+            cp device-report.txt ci/device-report.txt 2>/dev/null || true
+            cp device-model.txt ci/device-model.txt 2>/dev/null || true
+            git config user.name "trustframe-ci"
+            git config user.email "ci@users.noreply.github.com"
+            git add ci
+            git commit -m "ci: device screenshot and report from ${GITHUB_SHA::7}" || true
+            git push
+          fi
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:

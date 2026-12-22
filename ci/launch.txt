@@ -2,39 +2,39 @@ Starting: Intent { cmp=com.trustframe.app/.MainActivity (has extras) }
 Status: ok
 LaunchState: COLD
 Activity: com.trustframe.app/.MainActivity
-TotalTime: 1879
-WaitTime: 1887
+TotalTime: 1827
+WaitTime: 1835
 Complete
 foreground after 1s: --ez auto_sample true
 Starting: Intent { cmp=com.trustframe.app/.MainActivity (has extras) }
 Status: ok
 LaunchState: COLD
 Activity: com.trustframe.app/.MainActivity
-TotalTime: 1099
-WaitTime: 1100
+TotalTime: 1233
+WaitTime: 1235
 Complete
 foreground after 1s: --es auto_tab sanitize --es auto_sanitize roundtrip
 Starting: Intent { cmp=com.trustframe.app/.MainActivity (has extras) }
 Status: ok
 LaunchState: COLD
 Activity: com.trustframe.app/.MainActivity
-TotalTime: 977
-WaitTime: 980
+TotalTime: 893
+WaitTime: 896
 Complete
 foreground after 1s: --es auto_tab sanitize --ez auto_drawer true
 Starting: Intent { cmp=com.trustframe.app/.MainActivity (has extras) }
 Status: ok
 LaunchState: COLD
 Activity: com.trustframe.app/.MainActivity
-TotalTime: 1189
-WaitTime: 1193
+TotalTime: 1115
+WaitTime: 1130
 Complete
 foreground after 1s: --es auto_tab sanitize --ez auto_drawer true
 Starting: Intent { cmp=com.trustframe.app/.MainActivity (has extras) }
 Status: ok
 LaunchState: COLD
 Activity: com.trustframe.app/.MainActivity
-TotalTime: 1032
-WaitTime: 1034
+TotalTime: 1106
+WaitTime: 1107
 Complete
 foreground after 1s: --ez auto_sample true

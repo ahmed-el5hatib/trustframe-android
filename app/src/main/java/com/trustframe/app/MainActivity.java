@@ -114,8 +114,10 @@ public class MainActivity extends Activity {
         buttons.setOrientation(LinearLayout.HORIZONTAL);
 
         Button pick = new Button(this);
-        pick.setText("CHOOSE AN IMAGE");
+        pick.setText("PICK IMAGE");
         pick.setTextSize(12);
+        pick.setPadding(0, 0, 0, 0);
+        pick.setIncludeFontPadding(false);
         pick.setTextColor(TEXT);
         pick.setAllCaps(true);
         pick.setBackground(outline());
@@ -128,8 +130,10 @@ public class MainActivity extends Activity {
         buttons.addView(pick, new LinearLayout.LayoutParams(0, dp(46), 1f));
 
         Button sample = new Button(this);
-        sample.setText("USE THE SAMPLE");
+        sample.setText("USE SAMPLE");
         sample.setTextSize(12);
+        sample.setPadding(0, 0, 0, 0);
+        sample.setIncludeFontPadding(false);
         sample.setTextColor(Color.parseColor("#0B1020"));
         sample.setAllCaps(true);
         sample.setBackground(fill());

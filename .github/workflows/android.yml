@@ -192,6 +192,26 @@ jobs:
             adb shell am start -n com.trustframe.app/.MainActivity --ez auto_tab sanitize --ez auto_drawer true || true
             sleep 4
             adb exec-out screencap -p > drawer-selected.png || true
+            adb root || true
+            sleep 3
+            adb shell setprop persist.sys.locale ar-EG || true
+            adb shell setprop persist.sys.language ar || true
+            adb shell setprop persist.sys.country EG || true
+            adb shell stop || true
+            adb shell start || true
+            sleep 35
+            adb shell am start -n com.trustframe.app/.MainActivity --ez auto_tab sanitize --ez auto_drawer true || true
+            sleep 6
+            adb exec-out screencap -p > drawer-rtl.png || true
+            adb shell input tap 900 1200 || true
+            sleep 3
+            adb exec-out screencap -p > sanitize-rtl.png || true
+            adb shell am force-stop com.trustframe.app || true
+            sleep 1
+            adb shell am start -n com.trustframe.app/.MainActivity --ez auto_sample true || true
+            for i in $(seq 1 90); do adb logcat -d -s TrustFrame:* | grep -q REPORT_READY && break; sleep 1; done
+            sleep 2
+            adb exec-out screencap -p > analyze-rtl.png || true
             adb logcat -d > full-logcat.txt || true
             adb logcat -d -s TrustFrameTest:* > device-report.txt || true
             ls -la *.png
@@ -310,6 +330,9 @@ jobs:
             cp sanitize-download.png ci/sanitize-download.png 2>/dev/null || true
             cp drawer.png ci/drawer.png 2>/dev/null || true
             cp drawer-selected.png ci/drawer-selected.png 2>/dev/null || true
+            cp drawer-rtl.png ci/drawer-rtl.png 2>/dev/null || true
+            cp sanitize-rtl.png ci/sanitize-rtl.png 2>/dev/null || true
+            cp analyze-rtl.png ci/analyze-rtl.png 2>/dev/null || true
             cp device-report.txt ci/device-report.txt 2>/dev/null || true
             cp device-model.txt ci/device-model.txt 2>/dev/null || true
             git config user.name "trustframe-ci"
@@ -337,6 +360,9 @@ jobs:
             sanitize-download.png
             drawer.png
             drawer-selected.png
+            drawer-rtl.png
+            sanitize-rtl.png
+            analyze-rtl.png
             app-log.txt
             device-model.txt
             device-model.txt

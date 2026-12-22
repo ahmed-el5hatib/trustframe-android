@@ -1,0 +1,3 @@
+=== install the previous release (0.1.5) ===
+Performing Streamed Install
+Success

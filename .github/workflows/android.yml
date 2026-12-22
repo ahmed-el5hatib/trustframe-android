@@ -98,6 +98,7 @@ jobs:
           curl -sSL -o engine.tar.gz https://github.com/ahmed-el5hatib/trustframe/archive/refs/heads/main.tar.gz
           tar xzf engine.tar.gz
           mkdir -p app/src/main/python
+          cp -r trustframe-main/engine/tfcore app/src/main/python/tfcore
           rm -rf app/src/main/python/tfcore/__pycache__ trustframe-main engine.tar.gz
 
       - uses: actions/setup-java@v4

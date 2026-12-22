@@ -2,100 +2,39 @@ Starting: Intent { cmp=com.trustframe.app/.MainActivity (has extras) }
 Status: ok
 LaunchState: COLD
 Activity: com.trustframe.app/.MainActivity
-TotalTime: 2526
-WaitTime: 2943
+TotalTime: 1879
+WaitTime: 1887
 Complete
 foreground after 1s: --ez auto_sample true
-
-Exception occurred while executing 'start':
-java.lang.IllegalArgumentException: Invalid boolean value: sanitize
-	at android.content.Intent.parseCommandArgs(Intent.java:7588)
-	at com.android.server.am.ActivityManagerShellCommand.makeIntent(ActivityManagerShellCommand.java:338)
-	at com.android.server.am.ActivityManagerShellCommand.runStartActivity(ActivityManagerShellCommand.java:435)
-	at com.android.server.am.ActivityManagerShellCommand.onCommand(ActivityManagerShellCommand.java:186)
-	at android.os.BasicShellCommandHandler.exec(BasicShellCommandHandler.java:98)
-	at android.os.ShellCommand.exec(ShellCommand.java:44)
-	at com.android.server.am.ActivityManagerService.onShellCommand(ActivityManagerService.java:10521)
-	at android.os.Binder.shellCommand(Binder.java:929)
-	at android.os.Binder.onTransact(Binder.java:813)
-	at android.app.IActivityManager$Stub.onTransact(IActivityManager.java:5027)
-	at com.android.server.am.ActivityManagerService.onTransact(ActivityManagerService.java:2883)
-	at android.os.Binder.execTransactInternal(Binder.java:1159)
-	at android.os.Binder.execTransact(Binder.java:1123)
-NOT IN FOREGROUND: --ez auto_tab sanitize --es auto_sanitize roundtrip
-    mResumedActivity: ActivityRecord{7b13b3a u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity t8}
-12-22 20:30:59.420  1679  1679 I MediaProvider: Invalidating LocalCallingIdentity cache for package com.trustframe.app. Reason: package android.intent.action.PACKAGE_ADDED
-12-22 20:30:59.422  1701  1701 I GsaVoiceInteractionSrv: O received Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.trustframe.app flg=0x4000010 (has extras) }
-12-22 20:30:59.424   697   697 D AvrcpMediaPlayerList: Name of package changed: com.trustframe.app
-12-22 20:30:59.441  1167  4389 W GCM     : Unexpected forwarded intent: Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.trustframe.app flg=0x4000010 cmp=com.google.android.gms/.chimera.PersistentIntentOperationService (has extras) }
-12-22 20:30:59.441  1167  5453 W GCM     : Unexpected forwarded intent: Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.trustframe.app flg=0x4000010 cmp=com.google.android.gms/.chimera.PersistentIntentOperationService (has extras) }
-12-22 20:30:59.443  1450  5065 I ChromeSync: [Sync,SyncIntentOperation] Handling the intent: Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.trustframe.app flg=0x4000010 cmp=com.google.android.gms/.chimera.GmsIntentOperationService (has extras) }.
-12-22 20:30:59.445  1450  4390 I FontsPackageChangeOp: Package com.trustframe.app has no metadata
-12-22 20:30:59.478  1450  5065 I ChromeSync: [Persistence,AffiliationManager] One of affiliation or grouping data for android://z6n8VNLetm1OkfKwlnm-krgndOOueevTf1wyVu68xqEhbcO6exn1LhrMVxLspaB4wGcwIoduj-KW2Dp13XVfCA==@com.trustframe.app/ was not found. Marking affiliation data as stale...
-12-22 20:30:59.862  5455  5455 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
-12-22 20:30:59.870  5455  5455 I AndroidRuntime: Using default boot image
-12-22 20:30:59.870  5455  5455 I AndroidRuntime: Leaving lock profiling enabled
-12-22 20:31:00.200  5455  5455 D AndroidRuntime: Calling main entry com.android.commands.input.Input
-12-22 20:31:00.218  5455  5455 D AndroidRuntime: Shutting down VM
-12-22 20:31:01.734   496  1846 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_REMOVED dat=package:com.trustframe.app flg=0x4000010 (has extras) } to com.google.android.gms/.games.chimera.GamesSystemBroadcastReceiverProxy
-12-22 20:31:01.735   496   537 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_REMOVED dat=package:com.trustframe.app flg=0x4000010 (has extras) } to com.google.android.gms/.chimera.GmsIntentOperationService$PersistentTrustedReceiver
-12-22 20:31:01.735   496   537 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_REMOVED dat=package:com.trustframe.app flg=0x4000010 (has extras) } to com.google.android.googlequicksearchbox/com.google.android.apps.gsa.googlequicksearchbox.GelStubAppWatcher
-12-22 20:31:01.735   496   537 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.trustframe.app flg=0x4000010 (has extras) } to com.google.android.packageinstaller/com.android.packageinstaller.PackageInstalledReceiver
-12-22 20:31:01.735   496   537 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.trustframe.app flg=0x4000010 (has extras) } to com.google.android.gms/.games.chimera.GamesSystemBroadcastReceiverProxy
-12-22 20:31:01.735   496   537 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.trustframe.app flg=0x4000010 (has extras) } to com.google.android.gms/.gass.chimera.PackageChangeBroadcastReceiver
-12-22 20:31:01.735   496   537 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.trustframe.app flg=0x4000010 (has extras) } to com.google.android.gms/.chimera.GmsIntentOperationService$PersistentTrustedReceiver
-12-22 20:31:01.735   496   537 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.trustframe.app flg=0x4000010 (has extras) } to com.google.android.googlequicksearchbox/com.google.android.apps.gsa.googlequicksearchbox.GelStubAppWatcher
-12-22 20:31:01.735   496   537 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.trustframe.app flg=0x4000010 (has extras) } to com.google.android.ims/.receivers.RcsAutoStartReceiver
-12-22 20:31:01.735   496   537 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_REPLACED dat=package:com.trustframe.app flg=0x4000010 (has extras) } to com.google.android.gms/.gass.chimera.PackageChangeBroadcastReceiver
-12-22 20:31:01.735   496   537 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_REPLACED dat=package:com.trustframe.app flg=0x4000010 (has extras) } to com.google.android.gms/.chimera.GmsIntentOperationService$PersistentTrustedReceiver
-12-22 20:31:01.736   496   537 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_REPLACED dat=package:com.trustframe.app flg=0x4000010 (has extras) } to com.google.android.googlequicksearchbox/com.google.android.apps.gsa.googlequicksearchbox.GelStubAppWatcher
-12-22 20:31:01.736   496   537 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_REPLACED dat=package:com.trustframe.app flg=0x4000010 (has extras) } to com.google.android.ims/.receivers.RcsAutoStartReceiver
-12-22 20:31:01.740   496  1846 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_REMOVED dat=package:com.trustframe.app flg=0x4000010 (has extras) } to com.android.musicfx/.Compatibility$Receiver
-12-22 20:31:01.741   496   537 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_REMOVED dat=package:com.trustframe.app flg=0x4000010 (has extras) } to com.google.android.apps.maps/com.google.android.libraries.social.peoplekit.thirdparty.viewcontrollers.ThirdPartyReceiver
-12-22 20:31:01.741   496   537 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_REMOVED dat=package:com.trustframe.app flg=0x4000010 (has extras) } to com.google.android.apps.photos/com.google.android.libraries.social.peoplekit.thirdparty.viewcontrollers.ThirdPartyReceiver
-12-22 20:31:01.741   496   537 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_REMOVED dat=package:com.trustframe.app flg=0x4000010 (has extras) } to com.google.android.gms/.games.chimera.GamesSystemBroadcastReceiverProxy
-12-22 20:31:01.741   496   537 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_REMOVED dat=package:com.trustframe.app flg=0x4000010 (has extras) } to com.google.android.gms/.chimera.GmsIntentOperationService$PersistentTrustedReceiver
-12-22 20:31:01.741   496   537 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_REMOVED dat=package:com.trustframe.app flg=0x4000010 (has extras) } to com.google.android.googlequicksearchbox/com.google.android.apps.gsa.googlequicksearchbox.GelStubAppWatcher
-12-22 20:31:02.074   496   637 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.trustframe.app flg=0x4000010 (has extras) } to com.google.android.packageinstaller/com.android.packageinstaller.PackageInstalledReceiver
-12-22 20:31:02.074   496   537 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.trustframe.app flg=0x4000010 (has extras) } to com.google.android.gms/.games.chimera.GamesSystemBroadcastReceiverProxy
-12-22 20:31:02.075   496   537 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.trustframe.app flg=0x4000010 (has extras) } to com.google.android.gms/.gass.chimera.PackageChangeBroadcastReceiver
-12-22 20:31:02.075   496   537 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.trustframe.app flg=0x4000010 (has extras) } to com.google.android.gms/.chimera.GmsIntentOperationService$PersistentTrustedReceiver
-12-22 20:31:02.075   496   537 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.trustframe.app flg=0x4000010 (has extras) } to com.google.android.googlequicksearchbox/com.google.android.apps.gsa.googlequicksearchbox.GelStubAppWatcher
-12-22 20:31:02.075   496   537 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.trustframe.app flg=0x4000010 (has extras) } to com.google.android.ims/.receivers.RcsAutoStartReceiver
-12-22 20:31:02.149   496  3992 I ActivityManager: Force stopping com.trustframe.app appid=10169 user=0: from pid 5820
-12-22 20:31:03.208   496  1930 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.trustframe.app/.MainActivity (has extras)} from uid 2000
-12-22 20:31:03.306   496   538 I ActivityManager: Start proc 5879:com.trustframe.app/u0a169 for pre-top-activity {com.trustframe.app/com.trustframe.app.MainActivity}
-12-22 20:31:03.312  5879  5879 I .trustframe.ap: Late-enabling -Xcheck:jni
-12-22 20:31:03.336  5879  5879 I .trustframe.ap: Unquickening 12 vdex files!
-12-22 20:31:03.345  5879  5879 W .trustframe.ap: Unexpected CPU variant for X86 using defaults: x86_64
-12-22 20:31:03.604   496   848 V WindowManager: Orientation start waiting for draw, mDrawState=DRAW_PENDING in Window{f95e52b u0 Splash Screen com.trustframe.app}, surfaceController Surface(name=Splash Screen com.trustframe.app)/@0xb27f51e
-12-22 20:31:04.468  5879  5879 W .trustframe.app: type=1400 audit(0.0:90): avc: granted { execute } for path="/data/data/com.trustframe.app/files/chaquopy/bootstrap-native/x86_64/zlib.so" dev="dm-5" ino=132429 scontext=u:r:untrusted_app:s0:c169,c256,c512,c768 tcontext=u:object_r:app_data_file:s0:c169,c256,c512,c768 tclass=file app=com.trustframe.app
-12-22 20:31:04.512  5879  5879 W .trustframe.app: type=1400 audit(0.0:91): avc: granted { execute } for path="/data/data/com.trustframe.app/files/chaquopy/bootstrap-native/x86_64/java/chaquopy.so" dev="dm-5" ino=132418 scontext=u:r:untrusted_app:s0:c169,c256,c512,c768 tcontext=u:object_r:app_data_file:s0:c169,c256,c512,c768 tclass=file app=com.trustframe.app
-12-22 20:31:04.516  5879  5879 W .trustframe.app: type=1400 audit(0.0:92): avc: granted { execute } for path="/data/data/com.trustframe.app/files/chaquopy/bootstrap-native/x86_64/_ctypes.so" dev="dm-5" ino=132422 scontext=u:r:untrusted_app:s0:c169,c256,c512,c768 tcontext=u:object_r:app_data_file:s0:c169,c256,c512,c768 tclass=file app=com.trustframe.app
-12-22 20:31:04.787  5879  5879 W .trustframe.ap: Accessing hidden method Landroid/content/Context;->getSharedPreferences(Ljava/io/File;I)Landroid/content/SharedPreferences; (greylist, JNI, allowed)
-12-22 20:31:04.788  5879  5879 W .trustframe.ap: Accessing hidden method Landroid/content/ContextWrapper;->getSharedPreferences(Ljava/io/File;I)Landroid/content/SharedPreferences; (greylist, JNI, allowed)
-12-22 20:31:04.516  5879  5879 W .trustframe.app: type=1400 audit(0.0:93): avc: granted { execute } for path="/data/data/com.trustframe.app/files/chaquopy/bootstrap-native/x86_64/_struct.so" dev="dm-5" ino=132415 scontext=u:r:untrusted_app:s0:c169,c256,c512,c768 tcontext=u:object_r:app_data_file:s0:c169,c256,c512,c768 tclass=file app=com.trustframe.app
-12-22 20:31:04.568  5879  5879 W .trustframe.app: type=1400 audit(0.0:94): avc: granted { execute } for path="/data/data/com.trustframe.app/files/chaquopy/bootstrap-native/x86_64/_bz2.so" dev="dm-5" ino=132423 scontext=u:r:untrusted_app:s0:c169,c256,c512,c768 tcontext=u:object_r:app_data_file:s0:c169,c256,c512,c768 tclass=file app=com.trustframe.app
-12-22 20:31:05.157  5879  5908 I TrustFrame: REPORT_FAILED com.chaquo.python.PyException: ModuleNotFoundError: No module named 'tfcore'
-12-22 20:31:05.737   496   536 D ArtManagerInternalImpl: /data/misc/iorapd/com.trustframe.app/6/com.trustframe.app.MainActivity/compiled_traces/compiled_trace.pb doesn't exist
-12-22 20:31:05.751   496   532 I WindowManager: Screen frozen for +2s296ms due to Window{f2d46ea u0 com.trustframe.app/com.trustframe.app.MainActivity}
-12-22 20:31:06.138   496   536 I ActivityTaskManager: Displayed com.trustframe.app/.MainActivity: +2s526ms
-12-22 20:31:07.702   496  5933 I PackageDexOptimizer: Running dexopt (dexoptNeeded=1) on: /data/app/~~3ElnudVMm3OPFj6sbuSFsg==/com.trustframe.app-t6XJ7X-TfKuhy1XR1Fh09A==/base.apk pkg=com.trustframe.app isa=x86_64 dexoptFlags=boot_complete,debuggable,public,enable_hidden_api_checks targetFilter=verify oatDir=/data/app/~~3ElnudVMm3OPFj6sbuSFsg==/com.trustframe.app-t6XJ7X-TfKuhy1XR1Fh09A==/oat classLoaderContext=PCL[]{}
-12-22 20:31:07.703   425   577 V installd: DexInv: --- BEGIN '/data/app/~~3ElnudVMm3OPFj6sbuSFsg==/com.trustframe.app-t6XJ7X-TfKuhy1XR1Fh09A==/base.apk' ---
-12-22 20:31:07.785  6067  6067 I dex2oat32: /apex/com.android.art/bin/dex2oat32 --input-vdex-fd=-1 --output-vdex-fd=9 --updatable-bcp-packages-file=/system/etc/updatable-bcp-packages.txt --resolve-startup-const-strings=true --max-image-block-size=524288 --compiler-filter=verify --debuggable --classpath-dir=/data/app/~~3ElnudVMm3OPFj6sbuSFsg==/com.trustframe.app-t6XJ7X-TfKuhy1XR1Fh09A== --class-loader-context=PCL[]{} --generate-mini-debug-info --compact-dex-level=none --compilation-reason=boot
-12-22 20:31:08.408   425   577 V installd: DexInv: --- END '/data/app/~~3ElnudVMm3OPFj6sbuSFsg==/com.trustframe.app-t6XJ7X-TfKuhy1XR1Fh09A==/base.apk' (success) ---
-12-22 20:31:08.485   426  5875 I iorapd  : Perfetto TraceBuffer saved to file: /data/misc/iorapd/com.trustframe.app/6/com.trustframe.app.MainActivity/raw_traces/1797971468482970482.perfetto_trace.pb
-12-22 20:31:08.684   496  5933 I BackgroundDexOptService: Pinning optimized code {android, com.trustframe.app}
-12-22 20:31:08.685   496  5933 D IorapForwardingService: onPackagesUpdated: com.trustframe.app
-12-22 20:31:11.559  1679  2873 I MediaProvider: Begin Intent { act=android.intent.action.PACKAGE_FULLY_REMOVED dat=package:com.trustframe.app flg=0x5000010 cmp=com.google.android.providers.media.module/com.android.providers.media.MediaService (has extras) }
-12-22 20:31:11.559  1679  2873 I MediaProvider: End Intent { act=android.intent.action.PACKAGE_FULLY_REMOVED dat=package:com.trustframe.app flg=0x5000010 cmp=com.google.android.providers.media.module/com.android.providers.media.MediaService (has extras) }
-12-22 20:31:11.559  1679  2873 I MediaProvider: Begin Intent { act=android.intent.action.PACKAGE_FULLY_REMOVED dat=package:com.trustframe.app flg=0x5000010 cmp=com.google.android.providers.media.module/com.android.providers.media.MediaService (has extras) }
-12-22 20:31:11.561  1679  2873 I MediaProvider: End Intent { act=android.intent.action.PACKAGE_FULLY_REMOVED dat=package:com.trustframe.app flg=0x5000010 cmp=com.google.android.providers.media.module/com.android.providers.media.MediaService (has extras) }
-12-22 20:31:15.565   496   554 I AppsFilter: interaction: PackageSetting{3c9048e com.trustframe.app/10169} -> PackageSetting{ee39292 com.google.android.gm/10134} BLOCKED
-12-22 20:31:51.993   496   554 I AppsFilter: interaction: PackageSetting{3c9048e com.trustframe.app/10169} -> PackageSetting{634db29 com.google.android.googlequicksearchbox/10123} BLOCKED
-12-22 20:32:41.706   496  2655 I ActivityManager: Force stopping com.trustframe.app appid=10169 user=0: from pid 6724
-12-22 20:32:41.706   496  2655 I ActivityManager: Killing 5879:com.trustframe.app/u0a169 (adj 0): stop com.trustframe.app due to from pid 6724
-12-22 20:32:41.711   496  2655 W ActivityTaskManager: Force removing ActivityRecord{713e54b u0 com.trustframe.app/.MainActivity t9 f}}: app died, no saved state
-12-22 20:32:41.715   496   590 W InputDispatcher: channel 'f2d46ea com.trustframe.app/com.trustframe.app.MainActivity (server)' ~ Consumer closed input channel or an error occurred.  events=0x9
-12-22 20:32:41.715   496   590 E InputDispatcher: channel 'f2d46ea com.trustframe.app/com.trustframe.app.MainActivity (server)' ~ Channel is unrecoverably broken and will be disposed!
-12-22 20:32:41.723   496  2655 W InputDispatcher: Attempted to unregister already unregistered input channel 'f2d46ea com.trustframe.app/com.trustframe.app.MainActivity (server)'
+Starting: Intent { cmp=com.trustframe.app/.MainActivity (has extras) }
+Status: ok
+LaunchState: COLD
+Activity: com.trustframe.app/.MainActivity
+TotalTime: 1099
+WaitTime: 1100
+Complete
+foreground after 1s: --es auto_tab sanitize --es auto_sanitize roundtrip
+Starting: Intent { cmp=com.trustframe.app/.MainActivity (has extras) }
+Status: ok
+LaunchState: COLD
+Activity: com.trustframe.app/.MainActivity
+TotalTime: 977
+WaitTime: 980
+Complete
+foreground after 1s: --es auto_tab sanitize --ez auto_drawer true
+Starting: Intent { cmp=com.trustframe.app/.MainActivity (has extras) }
+Status: ok
+LaunchState: COLD
+Activity: com.trustframe.app/.MainActivity
+TotalTime: 1189
+WaitTime: 1193
+Complete
+foreground after 1s: --es auto_tab sanitize --ez auto_drawer true
+Starting: Intent { cmp=com.trustframe.app/.MainActivity (has extras) }
+Status: ok
+LaunchState: COLD
+Activity: com.trustframe.app/.MainActivity
+TotalTime: 1032
+WaitTime: 1034
+Complete
+foreground after 1s: --ez auto_sample true

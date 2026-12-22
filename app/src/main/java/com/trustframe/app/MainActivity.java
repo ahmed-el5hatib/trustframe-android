@@ -378,13 +378,23 @@ public class MainActivity extends Activity {
             header.addView(scoreView);
             card.addView(header);
 
-            if (layer.optString("summary").length() > 0) {
+            JSONArray findings = layer.optJSONArray("findings");
+
+            // On a layer with one finding the summary is the finding's own title again, so show it once.
+            boolean summaryRepeatsFinding = false;
+            if (findings != null && findings.length() == 1) {
+                String findingTitle = findings.getJSONObject(0).optString("title").trim();
+                String summaryText = layer.optString("summary").trim();
+                if (findingTitle.length() > 0 && summaryText.length() > 0
+                        && (summaryText.startsWith(findingTitle) || findingTitle.startsWith(summaryText))) {
+                    summaryRepeatsFinding = true;
+                }
+            }
+            if (!summaryRepeatsFinding && layer.optString("summary").length() > 0) {
                 TextView summary = line(layer.optString("summary"), MUTED, 12, false);
                 summary.setPadding(0, dp(4), 0, dp(2));
                 card.addView(summary);
             }
-
-            JSONArray findings = layer.optJSONArray("findings");
             for (int f = 0; findings != null && f < findings.length(); f++) {
                 JSONObject finding = findings.getJSONObject(f);
                 String points = finding.optInt("points", 0) == 0 ? ""

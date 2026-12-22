@@ -45,7 +45,7 @@ jobs:
           BUILD_PYTHON: python3
         run: |
           python3 -m pip install --quiet --upgrade pip
-          gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
+          gradle --no-daemon --stacktrace :app:assembleDebug :app:assembleDebugAndroidTest
 
       - name: Show the APK
         run: |
@@ -106,7 +106,7 @@ jobs:
           BUILD_PYTHON: python3
         run: |
           python3 -m pip install --quiet --upgrade pip
-          gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
+          gradle --no-daemon --stacktrace :app:assembleDebug :app:assembleDebugAndroidTest
 
       - name: Start the emulator, install, and produce a report
         uses: reactivecircus/android-emulator-runner@v2

@@ -155,7 +155,7 @@ jobs:
             gradle --no-daemon :app:connectedDebugAndroidTest || echo "connected test exit $?"
             adb logcat -d -s TrustFrameTest:* > device-report.txt || true
             cat device-report.txt
-            grep -q REPORT_END device-report.txt || { echo "NO REPORT FROM THE EMULATOR"; adb logcat -d | grep -i -A 12 "AndroidRuntime\|FATAL EXCEPTION" | tail -80; adb logcat -d | grep -i "TrustFrame" | tail -40; exit 1; }
+            grep -q REPORT_END device-report.txt || { echo "NO REPORT FROM THE EMULATOR"; { echo "## No report from the emulator"; echo '```'; adb logcat -d | grep -i -A 14 "AndroidRuntime\|FATAL EXCEPTION" | tail -90; echo "--- app lines ---"; adb logcat -d -s TrustFrame:* | tail -40; echo '```'; } >> "$GITHUB_STEP_SUMMARY"; exit 1; }
 
       - name: Check the sanitized file carries no metadata
         if: always()

@@ -87,7 +87,7 @@ for i in $(seq 1 90); do adb logcat -d -s TrustFrame:* | grep -q REPORT_READY &&
 sleep 2
 adb exec-out screencap -p > analyze.png
 
-launch --ez auto_tab sanitize --es auto_sanitize roundtrip || exit 1
+launch --es auto_tab sanitize --es auto_sanitize roundtrip || exit 1
 for i in $(seq 1 150); do adb logcat -d -s TrustFrame:* | grep -q SANITIZE_READY && break; sleep 1; done
 sleep 2
 adb exec-out screencap -p > sanitize-tab.png
@@ -95,7 +95,7 @@ adb shell input swipe 540 1900 540 600 300
 sleep 2
 adb exec-out screencap -p > sanitize-download.png
 
-launch --ez auto_tab sanitize --ez auto_drawer true || exit 1
+launch --es auto_tab sanitize --ez auto_drawer true || exit 1
 sleep 4
 adb exec-out screencap -p > drawer.png
 adb shell input tap 120 1200
@@ -116,7 +116,7 @@ wake
 sleep 3
 adb shell getprop persist.sys.locale >> device-model.txt
 
-launch --ez auto_tab sanitize --ez auto_drawer true || exit 1
+launch --es auto_tab sanitize --ez auto_drawer true || exit 1
 sleep 5
 adb exec-out screencap -p > drawer-rtl.png
 adb shell input tap 120 1200

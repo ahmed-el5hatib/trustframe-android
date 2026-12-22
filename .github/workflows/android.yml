@@ -260,33 +260,20 @@ jobs:
       - name: Publish the device screenshot to the repository
         if: always()
         run: |
-          if [ -f device-pass-ok.txt ]; then
-            mkdir -p ci
-            cp install-old.txt ci/install-old.txt 2>/dev/null || true
-            cp install-new.txt ci/install-new.txt 2>/dev/null || true
-            cp version-old.txt ci/version-old.txt 2>/dev/null || true
-            cp version-new.txt ci/version-new.txt 2>/dev/null || true
-            cp uninstall-new.txt ci/uninstall-new.txt 2>/dev/null || true
-            cp update-install.txt ci/update-install.txt 2>/dev/null || true
-            cp update-version.txt ci/update-version.txt 2>/dev/null || true
-            cp launch.txt ci/launch.txt 2>/dev/null || true
-            cp analyze.png ci/analyze.png 2>/dev/null || true
-            cp analyze-layers.png ci/analyze-layers.png 2>/dev/null || true
-            cp sanitize-tab.png ci/sanitize-tab.png 2>/dev/null || true
-            cp sanitize-download.png ci/sanitize-download.png 2>/dev/null || true
-            cp drawer.png ci/drawer.png 2>/dev/null || true
-            cp drawer-rtl.png ci/drawer-rtl.png 2>/dev/null || true
-            cp sanitize-rtl.png ci/sanitize-rtl.png 2>/dev/null || true
-            cp analyze-rtl.png ci/analyze-rtl.png 2>/dev/null || true
-            cp device-report.txt ci/device-report.txt 2>/dev/null || true
-            cp device-model.txt ci/device-model.txt 2>/dev/null || true
-            git config user.name "trustframe-ci"
-            git config user.email "ci@users.noreply.github.com"
-            git add ci
-            git commit -m "ci: device screenshot and report from ${GITHUB_SHA::7}" || true
-            git push origin HEAD:main
-          else
-            echo "no device-pass-ok.txt: the device pass did not complete"
+          mkdir -p ci
+          for f in install-old.txt install-new.txt version-old.txt version-new.txt uninstall-new.txt update-install.txt update-version.txt launch.txt device-report.txt device-model.txt; do
+            cp "$f" ci/ 2>/dev/null || true
+          done
+          for p in analyze.png analyze-layers.png sanitize-tab.png sanitize-download.png drawer.png drawer-rtl.png sanitize-rtl.png analyze-rtl.png; do
+            cp "$p" ci/ 2>/dev/null || true
+          done
+          git config user.name "trustframe-ci"
+          git config user.email "ci@users.noreply.github.com"
+          git add ci
+          git commit -m "ci: device screenshot and report from ${GITHUB_SHA::7}" || true
+          git push origin HEAD:main
+          if [ ! -f device-pass-ok.txt ]; then
+            echo "the device pass did not complete: see ci/launch.txt"
             exit 1
           fi
 

@@ -125,19 +125,58 @@ jobs:
             adb shell wm density 420
             sleep 2
             adb logcat -c
-            adb shell am start -n com.trustframe.app/.MainActivity --ez auto_sample true
+            adb shell am start -n com.trustframe.app/.MainActivity --ez auto_sample true --es auto_sanitize roundtrip
             for i in $(seq 1 90); do adb logcat -d -s TrustFrame:* | grep -q REPORT_READY && break; sleep 1; done
+            for i in $(seq 1 120); do adb logcat -d -s TrustFrame:* | grep -q SANITIZE_READY && break; sleep 1; done
             sleep 2
             adb exec-out screencap -p > app-screen.png
             adb shell input swipe 320 1100 320 180 300
             sleep 2
             adb exec-out screencap -p > app-screen-layers.png
+            for n in 1 2 3 4 5 6; do adb shell input swipe 540 2000 540 400 200; done
+            sleep 2
+            adb exec-out screencap -p > sanitize-result.png
+            adb shell input swipe 540 500 540 1900 300
+            sleep 2
+            adb exec-out screencap -p > sanitize-screen.png
+            adb pull /sdcard/Android/data/com.trustframe.app/files/sanitized sanitized-output || true
             adb logcat -d -s TrustFrame:* > app-log.txt || true
             adb shell dumpsys activity activities | grep -i trustframe || true
             gradle --no-daemon :app:connectedDebugAndroidTest || echo "connected test exit $?"
             adb logcat -d -s TrustFrameTest:* > device-report.txt || true
             cat device-report.txt
             grep -q REPORT_END device-report.txt || { echo "NO REPORT FROM THE EMULATOR"; exit 1; }
+
+      - name: Check the sanitized file carries no metadata
+        if: always()
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libimage-exiftool-perl
+          file=$(find sanitized-output -type f | head -1)
+          echo "sanitized file: $file"
+          if [ -z "$file" ]; then
+            echo "No sanitized output was pulled from the device." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          {
+            echo "## Sanitized output: metadata check"
+            echo ""
+            echo "File: $(basename "$file"), $(stat -c%s "$file") bytes"
+            echo ""
+            echo '```'
+            exiftool -a -G1 -s "$file" || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if exiftool -a -G1 -s "$file" | grep -Ei 'software|xmp|iptc|comment|author|creator|provenance|maker|camera|artist|copyright'; then
+            echo "METADATA FOUND IN THE OUTPUT FILE"
+            exit 1
+          fi
+          if grep -a -q -E 'Exif|xap|Software|Adobe' "$file"; then
+            echo "RAW METADATA MARKER FOUND IN THE OUTPUT BYTES"
+            exit 1
+          fi
+          echo "no metadata fields and no raw markers in the output"
 
       - name: Put the device report in the run summary
         if: always()
@@ -163,6 +202,8 @@ jobs:
             mkdir -p ci
             cp app-screen.png ci/app-screen.png
             cp app-screen-layers.png ci/app-screen-layers.png 2>/dev/null || true
+            cp sanitize-screen.png ci/sanitize-screen.png 2>/dev/null || true
+            cp sanitize-result.png ci/sanitize-result.png 2>/dev/null || true
             cp device-report.txt ci/device-report.txt 2>/dev/null || true
             cp device-model.txt ci/device-model.txt 2>/dev/null || true
             git config user.name "trustframe-ci"
@@ -180,6 +221,8 @@ jobs:
             device-report.txt
             app-screen.png
             app-screen-layers.png
+            sanitize-screen.png
+            sanitize-result.png
             app-log.txt
             device-model.txt
           if-no-files-found: warn

@@ -2,6 +2,7 @@ package com.trustframe.app;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -11,11 +12,11 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 import android.view.Gravity;
-import android.view.animation.AnimationUtils;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -43,8 +44,9 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * The phone shell around the TrustFrame engine. Everything the screen shows comes from the
- * engine's own report: this class only lays it out. No rule, weight or score is decided here.
+ * The phone shell. It lays out what the engine reports and nothing else: no rule, weight or
+ * score is decided here. Colours, spacing and type come from {@link Ui}, which mirrors the
+ * desktop stylesheet so both editions read as one product.
  */
 public class MainActivity extends Activity {
 
@@ -53,231 +55,162 @@ public class MainActivity extends Activity {
     private static final int PICK_IMAGES = 43;
     private static final int SAVE_COPY = 44;
 
-    private static final int BG = Color.parseColor("#0F1115");
-    private static final int CARD = Color.parseColor("#171A21");
-    private static final int LINE = Color.parseColor("#262A33");
-    private static final int TEXT = Color.parseColor("#E8EAED");
-    private static final int MUTED = Color.parseColor("#9AA0A6");
-    private static final int ACCENT = Color.parseColor("#6EA8FE");
-    private static final int GOOD = Color.parseColor("#81C995");
-    private static final int WARN = Color.parseColor("#FDD663");
-    private static final int ALARM = Color.parseColor("#F28B82");
-
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final Handler ui = new Handler(Looper.getMainLooper());
 
+    private Ui uiKit;
     private TextView status;
-    private LinearLayout body;
-    private LinearLayout sanitizeResult;
+    private TextView engineVersionLine;
     private LinearLayout analyzeScreen;
     private LinearLayout sanitizeScreen;
+    private LinearLayout settingsScreen;
+    private LinearLayout aboutScreen;
+    private LinearLayout reportBody;
     private LinearLayout batchResults;
-    private TextView sanitizeFilesLabel;
+    private LinearLayout fileList;
+    private LinearLayout modeList;
     private View scrim;
     private LinearLayout drawer;
-    private Button[] modeButtons;
-    private final String[] modeIds = {"strip_metadata", "reencode", "roundtrip", "reset"};
-    private String selectedMode = "strip_metadata";
-    private final List<File> sanitizeInputs = new ArrayList<>();
+    private String activeTab = "analyze";
+    private File currentFile;
     private File pendingSave;
     private String pendingSanitize;
-    private File currentFile;
-    private float density;
+    private String selectedMode = "strip_metadata";
+    private final List<File> sanitizeInputs = new ArrayList<>();
+    private final String[] modeIds = {"strip_metadata", "reencode", "roundtrip", "reset"};
+    private final String[] modeTitles = {"Strip metadata", "Re-encode", "Roundtrip", "Reset (all)"};
+    private final String[] modeDetail = {
+            "Drops EXIF, XMP, C2PA and PNG text. Pixels unchanged.",
+            "One JPEG generation at quality 92, 4:2:0.",
+            "Downscale to 50% and back. Changes the pixels.",
+            "Roundtrip, then strip, then re-encode."};
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        density = getResources().getDisplayMetrics().density;
-        getWindow().setStatusBarColor(BG);
-        getWindow().setNavigationBarColor(BG);
+        uiKit = new Ui(this);
+        getWindow().setStatusBarColor(Ui.PANEL);
+        getWindow().setNavigationBarColor(Ui.PANEL);
+        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
         buildUi();
 
         if (!Python.isStarted()) {
             Python.start(new AndroidPlatform(this));
         }
-
         worker.execute(() -> {
             try {
                 String version = Python.getInstance().getModule("runner").callAttr("version").toString();
-                ui.post(() -> setStatus("Engine " + version + " ready. Everything runs on this device."));
+                ui.post(() -> {
+                    setStatus("Engine " + version + " ready. Everything runs on this device.");
+                    if (engineVersionLine != null) {
+                        engineVersionLine.setText("Version: " + version);
+                    }
+                });
             } catch (Throwable error) {
                 ui.post(() -> setStatus("The engine did not start: " + error));
             }
         });
 
-        String autoSanitize = getIntent() == null ? null
-                : getIntent().getStringExtra("auto_sanitize");
-        if (autoSanitize != null && autoSanitize.length() > 0) {
-            pendingSanitize = autoSanitize;
-        }
-        if (getIntent() != null && getIntent().getBooleanExtra("auto_drawer", false)) {
-            ui.postDelayed(this::openDrawer, 600);
-        }
-        if (getIntent() != null && getIntent().getBooleanExtra("auto_sample", false)) {
-            analyzeSample();
+        Intent intent = getIntent();
+        if (intent != null) {
+            String tab = intent.getStringExtra("auto_tab");
+            if (tab != null) {
+                selectTab(tab);
+            }
+            String sanitize = intent.getStringExtra("auto_sanitize");
+            if (sanitize != null && sanitize.length() > 0) {
+                selectedMode = sanitize;
+                pendingSanitize = sanitize;
+            }
+            if (intent.getBooleanExtra("auto_drawer", false)) {
+                ui.postDelayed(this::openDrawer, 700);
+            }
+            if (intent.getBooleanExtra("auto_sample", false)) {
+                analyzeSample();
+            }
         }
     }
 
-    // ---------------------------------------------------------------- layout
+    @Override
+    public void onBackPressed() {
+        if (scrim != null && scrim.getVisibility() == View.VISIBLE) {
+            closeDrawer();
+            return;
+        }
+        super.onBackPressed();
+    }
+
+    // ---------------------------------------------------------------- shell
 
     private void buildUi() {
         FrameLayout frame = new FrameLayout(this);
-        frame.setBackgroundColor(BG);
+        frame.setBackgroundColor(Ui.BG);
+
+        LinearLayout column = uiKit.vertical();
+        column.setBackgroundColor(Ui.BG);
+
+        LinearLayout appBar = uiKit.horizontal();
+        appBar.setBackgroundColor(Ui.PANEL);
+        appBar.setPadding(uiKit.dp(Ui.S2), uiKit.dp(Ui.S2), uiKit.dp(Ui.S4), uiKit.dp(Ui.S2));
+
+        ImageView menu = uiKit.icon(R.drawable.ic_menu, Ui.INK, 24);
+        menu.setPadding(uiKit.dp(Ui.S2), uiKit.dp(Ui.S2), uiKit.dp(Ui.S2), uiKit.dp(Ui.S2));
+        menu.setOnClickListener(v -> openDrawer());
+        appBar.addView(menu);
+
+        TextView title = uiKit.text("TrustFrame", Ui.TITLE, Ui.INK, true);
+        title.setPadding(uiKit.dp(Ui.S2), 0, 0, 0);
+        appBar.addView(title);
+        column.addView(appBar);
+
+        View barLine = new View(this);
+        barLine.setBackgroundColor(Ui.LINE);
+        column.addView(barLine, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, uiKit.dp(1))));
+
+        status = uiKit.text("Starting the engine…", Ui.SECONDARY, Ui.MUTED, false);
+        status.setPadding(uiKit.dp(Ui.S4), uiKit.dp(Ui.S3), uiKit.dp(Ui.S4), uiKit.dp(Ui.S1));
+        column.addView(status);
 
         ScrollView scroll = new ScrollView(this);
-        scroll.setBackgroundColor(BG);
         scroll.setFillViewport(true);
+        LinearLayout content = uiKit.vertical();
+        content.setPadding(uiKit.dp(Ui.S4), uiKit.dp(Ui.S1), uiKit.dp(Ui.S4), uiKit.dp(Ui.S8));
 
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(18), dp(16), dp(18), dp(28));
-        scroll.addView(root);
-
-        LinearLayout topRow = new LinearLayout(this);
-        topRow.setOrientation(LinearLayout.HORIZONTAL);
-        topRow.setGravity(Gravity.CENTER_VERTICAL);
-
-        Button menuButton = new Button(this);
-        menuButton.setText("MENU");
-        menuButton.setTextSize(11);
-        menuButton.setAllCaps(true);
-        menuButton.setPadding(0, 0, 0, 0);
-        menuButton.setIncludeFontPadding(false);
-        menuButton.setTextColor(TEXT);
-        menuButton.setBackground(outline());
-        menuButton.setOnClickListener(v -> openDrawer());
-        LinearLayout.LayoutParams menuParams = new LinearLayout.LayoutParams(dp(84), dp(38));
-        menuParams.setMargins(0, 0, dp(12), 0);
-        topRow.addView(menuButton, menuParams);
-
-        TextView title = new TextView(this);
-        title.setText("TrustFrame");
-        title.setTextColor(TEXT);
-        title.setTextSize(25);
-        title.setTypeface(Typeface.DEFAULT_BOLD);
-        topRow.addView(title);
-        root.addView(topRow);
-
-        TextView subtitle = new TextView(this);
-        subtitle.setText("Image evidence report. Everything runs on this device: no account, no upload.");
-        subtitle.setTextColor(MUTED);
-        subtitle.setTextSize(13);
-        subtitle.setPadding(0, dp(6), 0, dp(12));
-        root.addView(subtitle);
-
-        status = new TextView(this);
-        status.setTextColor(MUTED);
-        status.setTextSize(12);
-        status.setPadding(0, dp(10), 0, dp(4));
-        status.setText("Starting the engine…");
-        root.addView(status);
-
-        analyzeScreen = new LinearLayout(this);
-        analyzeScreen.setOrientation(LinearLayout.VERTICAL);
-
-        LinearLayout buttons = new LinearLayout(this);
-        buttons.setOrientation(LinearLayout.HORIZONTAL);
-
-        Button pick = new Button(this);
-        pick.setText("PICK IMAGE");
-        pick.setTextSize(12);
-        pick.setPadding(0, 0, 0, 0);
-        pick.setIncludeFontPadding(false);
-        pick.setTextColor(TEXT);
-        pick.setAllCaps(true);
-        pick.setBackground(outline());
-        pick.setOnClickListener(v -> {
-            Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-            intent.addCategory(Intent.CATEGORY_OPENABLE);
-            intent.setType("image/*");
-            startActivityForResult(intent, PICK_IMAGE);
-        });
-        buttons.addView(pick, new LinearLayout.LayoutParams(0, dp(46), 1f));
-
-        Button sample = new Button(this);
-        sample.setText("USE SAMPLE");
-        sample.setTextSize(12);
-        sample.setPadding(0, 0, 0, 0);
-        sample.setIncludeFontPadding(false);
-        sample.setTextColor(Color.parseColor("#0B1020"));
-        sample.setAllCaps(true);
-        sample.setBackground(fill());
-        sample.setOnClickListener(v -> analyzeSample());
-        LinearLayout.LayoutParams sampleParams = new LinearLayout.LayoutParams(0, dp(46), 1f);
-        sampleParams.setMargins(dp(10), 0, 0, 0);
-        buttons.addView(sample, sampleParams);
-        analyzeScreen.addView(buttons);
-
-        body = new LinearLayout(this);
-        body.setOrientation(LinearLayout.VERTICAL);
-        body.setPadding(0, dp(8), 0, 0);
-        analyzeScreen.addView(body);
-        root.addView(analyzeScreen);
-
+        analyzeScreen = buildAnalyzeScreen();
         sanitizeScreen = buildSanitizeScreen();
-        sanitizeScreen.setVisibility(View.GONE);
-        root.addView(sanitizeScreen);
+        settingsScreen = buildSettingsScreen();
+        aboutScreen = buildAboutScreen();
+        content.addView(analyzeScreen);
+        content.addView(sanitizeScreen);
+        content.addView(settingsScreen);
+        content.addView(aboutScreen);
+        scroll.addView(content);
+        column.addView(scroll, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
-        frame.addView(scroll, new FrameLayout.LayoutParams(
+        frame.addView(column, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         scrim = new View(this);
-        scrim.setBackgroundColor(Color.parseColor("#99000000"));
+        scrim.setBackgroundColor(Ui.SCRIM);
         scrim.setVisibility(View.GONE);
         scrim.setOnClickListener(v -> closeDrawer());
         frame.addView(scrim, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         drawer = buildDrawer();
-        drawer.setTranslationX(-dp(290));
-        frame.addView(drawer, new FrameLayout.LayoutParams(dp(290),
+        drawer.setElevation(uiKit.dp(8));
+        drawer.setTranslationX(-uiKit.dp(300));
+        frame.addView(drawer, new FrameLayout.LayoutParams(uiKit.dp(300),
                 ViewGroup.LayoutParams.MATCH_PARENT));
 
         setContentView(frame);
+        selectTab("analyze");
     }
 
-    private LinearLayout buildDrawer() {
-        LinearLayout panel = new LinearLayout(this);
-        panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setBackgroundColor(CARD);
-        panel.setPadding(dp(18), dp(26), dp(18), dp(18));
-
-        TextView heading = line("TrustFrame", TEXT, 20, true);
-        panel.addView(heading);
-        TextView sub = line("Two things this app does", MUTED, 12, false);
-        sub.setPadding(0, dp(4), 0, dp(18));
-        panel.addView(sub);
-
-        panel.addView(drawerItem("Analyze an image",
-                "The full evidence report for one file.", "analyze"));
-        panel.addView(drawerItem("Sanitize images",
-                "Strip, re-encode, roundtrip or reset, one file or many.", "sanitize"));
-
-        TextView footer = line("Everything runs on this device.", MUTED, 11, false);
-        footer.setPadding(0, dp(24), 0, 0);
-        panel.addView(footer);
-        return panel;
-    }
-
-    private LinearLayout drawerItem(String title, String detail, String tab) {
-        LinearLayout item = new LinearLayout(this);
-        item.setOrientation(LinearLayout.VERTICAL);
-        item.setPadding(dp(12), dp(12), dp(12), dp(12));
-        GradientDrawable shape = new GradientDrawable();
-        shape.setColor(Color.parseColor("#1E222B"));
-        shape.setCornerRadius(dp(12));
-        item.setBackground(shape);
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        params.setMargins(0, 0, 0, dp(10));
-        item.setLayoutParams(params);
-
-        item.addView(line(title, TEXT, 15, true));
-        TextView detailView = line(detail, MUTED, 11, false);
-        detailView.setPadding(0, dp(3), 0, 0);
-        item.addView(detailView);
-        item.setOnClickListener(v -> selectTab(tab));
-        return item;
+    private void setStatus(String text) {
+        status.setText(text);
     }
 
     private void openDrawer() {
@@ -286,174 +219,152 @@ public class MainActivity extends Activity {
     }
 
     private void closeDrawer() {
-        drawer.animate().translationX(-dp(290)).setDuration(160).start();
+        drawer.animate().translationX(-uiKit.dp(300)).setDuration(160).start();
         scrim.setVisibility(View.GONE);
     }
 
     private void selectTab(String tab) {
-        boolean analyze = !"sanitize".equals(tab);
-        analyzeScreen.setVisibility(analyze ? View.VISIBLE : View.GONE);
-        sanitizeScreen.setVisibility(analyze ? View.GONE : View.VISIBLE);
+        activeTab = tab;
+        analyzeScreen.setVisibility("analyze".equals(tab) ? View.VISIBLE : View.GONE);
+        sanitizeScreen.setVisibility("sanitize".equals(tab) ? View.VISIBLE : View.GONE);
+        settingsScreen.setVisibility("settings".equals(tab) ? View.VISIBLE : View.GONE);
+        aboutScreen.setVisibility("about".equals(tab) ? View.VISIBLE : View.GONE);
         closeDrawer();
     }
 
-    private LinearLayout buildSanitizeScreen() {
-        LinearLayout screen = new LinearLayout(this);
-        screen.setOrientation(LinearLayout.VERTICAL);
-        screen.setPadding(0, dp(8), 0, 0);
+    // ---------------------------------------------------------------- drawer
 
-        screen.addView(line("Sanitize", TEXT, 21, true));
-        TextView explain = line("Pick one or several images, choose what to do, then run it. "
-                + "Every file gets its own result and its own saved copy.", MUTED, 12, false);
-        explain.setPadding(0, dp(4), 0, dp(12));
-        screen.addView(explain);
+    private LinearLayout buildDrawer() {
+        LinearLayout panel = uiKit.vertical();
+        panel.setBackgroundColor(Ui.PANEL);
 
-        Button pick = new Button(this);
-        pick.setText("PICK IMAGES");
-        pick.setTextSize(12);
-        pick.setAllCaps(true);
-        pick.setPadding(0, 0, 0, 0);
-        pick.setIncludeFontPadding(false);
-        pick.setTextColor(TEXT);
-        pick.setBackground(outline());
-        pick.setOnClickListener(v -> pickImages());
-        screen.addView(pick, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(44)));
+        LinearLayout header = uiKit.vertical();
+        header.setPadding(uiKit.dp(Ui.S6), uiKit.dp(Ui.S6), uiKit.dp(Ui.S4), uiKit.dp(Ui.S4));
+        header.addView(uiKit.text("TrustFrame", Ui.TITLE, Ui.INK, true));
+        TextView promise = uiKit.text("Image evidence report, entirely on this device.",
+                Ui.SECONDARY, Ui.MUTED, false);
+        promise.setPadding(0, uiKit.dp(Ui.S1), 0, 0);
+        header.addView(promise);
+        panel.addView(header);
+        panel.addView(uiKit.divider());
 
-        sanitizeFilesLabel = line("No images chosen yet.", MUTED, 11, false);
-        sanitizeFilesLabel.setPadding(0, dp(8), 0, dp(14));
-        screen.addView(sanitizeFilesLabel);
+        panel.addView(navRow("Analyze an image", R.drawable.ic_analyze, "analyze"));
+        panel.addView(navRow("Sanitize images", R.drawable.ic_sanitize, "sanitize"));
 
-        TextView modeTitle = line("Mode", TEXT, 13, true);
-        screen.addView(modeTitle);
+        View spacer = new View(this);
+        panel.addView(spacer, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
-        String[] labels = {"STRIP METADATA", "RE-ENCODE", "ROUNDTRIP", "RESET (ALL)"};
-        modeButtons = new Button[labels.length];
-        LinearLayout rowOne = new LinearLayout(this);
-        rowOne.setOrientation(LinearLayout.HORIZONTAL);
-        rowOne.setPadding(0, dp(8), 0, 0);
-        LinearLayout rowTwo = new LinearLayout(this);
-        rowTwo.setOrientation(LinearLayout.HORIZONTAL);
-        rowTwo.setPadding(0, dp(8), 0, 0);
-        for (int i = 0; i < labels.length; i++) {
-            final int index = i;
-            Button button = new Button(this);
-            button.setText(labels[i]);
-            button.setTextSize(11);
-            button.setAllCaps(true);
-            button.setPadding(0, 0, 0, 0);
-            button.setIncludeFontPadding(false);
-            button.setOnClickListener(v -> selectMode(index));
-            modeButtons[i] = button;
-            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, dp(44), 1f);
-            if (i % 2 == 1) {
-                params.setMargins(dp(8), 0, 0, 0);
+        panel.addView(uiKit.divider());
+        panel.addView(navRow("Settings", R.drawable.ic_settings, "settings"));
+        panel.addView(navRow("About", R.drawable.ic_about, "about"));
+
+        TextView foot = uiKit.text("No account. No upload. Nothing leaves the phone.",
+                Ui.CAPTION, Ui.MUTED, false);
+        foot.setPadding(uiKit.dp(Ui.S6), uiKit.dp(Ui.S2), uiKit.dp(Ui.S4), uiKit.dp(Ui.S6));
+        panel.addView(foot);
+        return panel;
+    }
+
+    private LinearLayout navRow(String label, int iconId, String tab) {
+        LinearLayout row = uiKit.horizontal();
+        row.setMinimumHeight(uiKit.dp(Ui.ROW));
+        row.setPadding(uiKit.dp(Ui.S4), 0, uiKit.dp(Ui.S4), 0);
+        row.setBackgroundColor(tab.equals(activeTab) ? Ui.SELECTED : Ui.PANEL);
+
+        ImageView icon = uiKit.icon(iconId, tab.equals(activeTab) ? Ui.NAVY : Ui.INK2, 20);
+        row.addView(icon);
+
+        TextView text = uiKit.text(label, Ui.BODY, tab.equals(activeTab) ? Ui.NAVY : Ui.INK2,
+                tab.equals(activeTab));
+        text.setPadding(uiKit.dp(Ui.S3), 0, 0, 0);
+        row.addView(text, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        View accent = new View(this);
+        accent.setBackgroundColor(Ui.NAVY);
+        accent.setVisibility(tab.equals(activeTab) ? View.VISIBLE : View.INVISIBLE);
+        LinearLayout.LayoutParams accentParams = new LinearLayout.LayoutParams(
+                uiKit.dp(3), uiKit.dp(Ui.ROW));
+        row.addView(accent, accentParams);
+
+        row.setOnClickListener(v -> {
+            selectTab(tab);
+            refreshNavRows();
+        });
+        row.setTag(tab);
+        return row;
+    }
+
+    private void refreshNavRows() {
+        for (int i = 0; i < drawer.getChildCount(); i++) {
+            View child = drawer.getChildAt(i);
+            if (!(child instanceof LinearLayout) || child.getTag() == null) {
+                continue;
             }
-            if (i < 2) {
-                rowOne.addView(button, params);
-            } else {
-                rowTwo.addView(button, params);
+            LinearLayout row = (LinearLayout) child;
+            String tab = String.valueOf(row.getTag());
+            boolean selected = tab.equals(activeTab);
+            row.setBackgroundColor(selected ? Ui.SELECTED : Ui.PANEL);
+            for (int c = 0; c < row.getChildCount(); c++) {
+                View part = row.getChildAt(c);
+                if (part instanceof ImageView) {
+                    ((ImageView) part).setColorFilter(selected ? Ui.NAVY : Ui.INK2);
+                } else if (part instanceof TextView) {
+                    ((TextView) part).setTextColor(selected ? Ui.NAVY : Ui.INK2);
+                    ((TextView) part).setTypeface(selected ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
+                } else {
+                    part.setVisibility(selected ? View.VISIBLE : View.INVISIBLE);
+                }
             }
         }
-        screen.addView(rowOne);
-        screen.addView(rowTwo);
-        paintModeButtons();
+    }
 
-        TextView warning = line("Roundtrip and Reset change the pixels, not only the file: they destroy "
-                + "evidence, and our own detector reports a resampling trace on the result.", MUTED, 11, false);
-        warning.setPadding(0, dp(10), 0, dp(12));
-        screen.addView(warning);
+    // ---------------------------------------------------------------- analyze
 
-        Button run = new Button(this);
-        run.setText("RUN SANITIZE");
-        run.setTextSize(12);
-        run.setAllCaps(true);
-        run.setPadding(0, 0, 0, 0);
-        run.setIncludeFontPadding(false);
-        run.setTextColor(Color.parseColor("#0B1020"));
-        run.setBackground(fill());
-        run.setOnClickListener(v -> runSanitizeBatch());
-        screen.addView(run, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(46)));
+    private LinearLayout buildAnalyzeScreen() {
+        LinearLayout screen = uiKit.vertical();
 
-        batchResults = new LinearLayout(this);
-        batchResults.setOrientation(LinearLayout.VERTICAL);
-        screen.addView(batchResults);
+        LinearLayout actions = uiKit.horizontal();
+        TextView pick = uiKit.button("Pick image", false);
+        pick.setOnClickListener(v -> {
+            Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.setType("image/*");
+            startActivityForResult(intent, PICK_IMAGE);
+        });
+        actions.addView(pick, uiKit.weight(1f));
+
+        TextView sample = uiKit.button("Use sample", true);
+        LinearLayout.LayoutParams sampleParams = uiKit.weight(1f);
+        sampleParams.setMargins(uiKit.dp(Ui.S2), 0, 0, 0);
+        sample.setOnClickListener(v -> analyzeSample());
+        actions.addView(sample, sampleParams);
+        screen.addView(actions);
+
+        reportBody = uiKit.vertical();
+        screen.addView(reportBody);
         return screen;
     }
 
-    private void selectMode(int index) {
-        selectedMode = modeIds[index];
-        paintModeButtons();
+    private void analyzeSample() {
+        setStatus("Analysing the sample…");
+        worker.execute(() -> {
+            try {
+                File out = new File(getCacheDir(), "sample-photo.jpg");
+                try (InputStream in = getAssets().open("sample-photo.jpg");
+                     OutputStream os = new FileOutputStream(out)) {
+                    byte[] buffer = new byte[8192];
+                    int read;
+                    while ((read = in.read(buffer)) > 0) {
+                        os.write(buffer, 0, read);
+                    }
+                }
+                runReport(out);
+            } catch (Throwable error) {
+                ui.post(() -> setStatus("Could not run the sample: " + error));
+            }
+        });
     }
-
-    private void paintModeButtons() {
-        if (modeButtons == null) {
-            return;
-        }
-        for (int i = 0; i < modeButtons.length; i++) {
-            boolean active = modeIds[i].equals(selectedMode);
-            modeButtons[i].setBackground(active ? fill() : outline());
-            modeButtons[i].setTextColor(active ? Color.parseColor("#0B1020") : TEXT);
-        }
-    }
-
-    private GradientDrawable card() {
-        GradientDrawable shape = new GradientDrawable();
-        shape.setColor(CARD);
-        shape.setCornerRadius(dp(16));
-        shape.setStroke(dp(1), LINE);
-        return shape;
-    }
-
-    private GradientDrawable fill() {
-        GradientDrawable shape = new GradientDrawable();
-        shape.setColor(ACCENT);
-        shape.setCornerRadius(dp(12));
-        return shape;
-    }
-
-    private GradientDrawable outline() {
-        GradientDrawable shape = new GradientDrawable();
-        shape.setColor(Color.TRANSPARENT);
-        shape.setCornerRadius(dp(12));
-        shape.setStroke(dp(1), LINE);
-        return shape;
-    }
-
-    private LinearLayout newCard() {
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setBackground(card());
-        card.setPadding(dp(16), dp(14), dp(16), dp(14));
-        LinearLayout.LayoutParams params =
-                new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT);
-        params.setMargins(0, dp(10), 0, 0);
-        card.setLayoutParams(params);
-        return card;
-    }
-
-    private TextView line(String text, int color, int sizeSp, boolean bold) {
-        TextView view = new TextView(this);
-        view.setText(text);
-        view.setTextColor(color);
-        view.setTextSize(sizeSp);
-        if (bold) {
-            view.setTypeface(Typeface.DEFAULT_BOLD);
-        }
-        return view;
-    }
-
-    private int dp(int value) {
-        return Math.round(value * density);
-    }
-
-    private void setStatus(String text) {
-        status.setText(text);
-    }
-
-    // ---------------------------------------------------------------- work
 
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
@@ -479,26 +390,6 @@ public class MainActivity extends Activity {
                 runReport(copyToCache(uri));
             } catch (Throwable error) {
                 ui.post(() -> setStatus("Could not read that file: " + error));
-            }
-        });
-    }
-
-    private void analyzeSample() {
-        setStatus("Analysing the sample…");
-        worker.execute(() -> {
-            try {
-                File out = new File(getCacheDir(), "sample-photo.jpg");
-                try (InputStream in = getAssets().open("sample-photo.jpg");
-                     OutputStream os = new FileOutputStream(out)) {
-                    byte[] buffer = new byte[8192];
-                    int read;
-                    while ((read = in.read(buffer)) > 0) {
-                        os.write(buffer, 0, read);
-                    }
-                }
-                runReport(out);
-            } catch (Throwable error) {
-                ui.post(() -> setStatus("Could not run the sample: " + error));
             }
         });
     }
@@ -531,17 +422,25 @@ public class MainActivity extends Activity {
             final String plainText = plain;
             ui.post(() -> {
                 try {
+                    reportBody.removeAllViews();
                     if (parsed != null) {
-                        render(parsed);
+                        renderReport(parsed);
                     } else {
-                        renderPlain(plainText);
+                        LinearLayout card = uiKit.card();
+                        TextView view = uiKit.text(plainText == null ? "No report text." : plainText,
+                                Ui.CAPTION, Ui.INK2, false);
+                        view.setTypeface(Typeface.MONOSPACE);
+                        card.addView(view);
+                        reportBody.addView(card);
                     }
                     setStatus("Report ready in " + (took / 1000.0) + " s. Nothing left this device.");
                     if (pendingSanitize != null) {
-                        selectedMode = pendingSanitize;
+                        String mode = pendingSanitize;
                         pendingSanitize = null;
+                        selectedMode = mode;
                         selectTab("sanitize");
-                        paintModeButtons();
+                        refreshNavRows();
+                        paintModeRows();
                         runSanitizeBatch();
                     }
                 } catch (Throwable layoutError) {
@@ -571,131 +470,255 @@ public class MainActivity extends Activity {
         return out;
     }
 
-    // ---------------------------------------------------------------- render
-
-    private void render(JSONObject report) throws Exception {
-        body.removeAllViews();
-
+    private void renderReport(JSONObject report) throws Exception {
         JSONObject fileInfo = report.optJSONObject("file");
         JSONObject head = report.getJSONObject("headline");
         JSONObject verdict = report.getJSONObject("verdict");
         JSONObject decay = report.optJSONObject("decay");
 
-        LinearLayout headCard = newCard();
+        LinearLayout headline = uiKit.card();
+        headline.setPadding(uiKit.dp(Ui.S4), uiKit.dp(Ui.S4), uiKit.dp(Ui.S4), uiKit.dp(Ui.S4));
 
-        TextView fileName = line(String.valueOf(fileInfo != null ? fileInfo.optString("name") : "image")
-                + "   " + (fileInfo != null ? fileInfo.optInt("width") + "x" + fileInfo.optInt("height") + "  "
-                + fileInfo.optString("format") : ""), MUTED, 12, false);
-        headCard.addView(fileName);
+        headline.addView(uiKit.text(fileInfo != null ? fileInfo.optString("name") : "image",
+                Ui.TITLE, Ui.INK, true));
+        String meta = fileInfo != null
+                ? fileInfo.optInt("width") + " x " + fileInfo.optInt("height") + "  " + fileInfo.optString("format")
+                : "";
+        TextView metaView = uiKit.text(meta, Ui.SECONDARY, Ui.MUTED, false);
+        metaView.setPadding(0, uiKit.dp(Ui.S1), 0, 0);
+        headline.addView(metaView);
 
-        LinearLayout numbers = new LinearLayout(this);
-        numbers.setOrientation(LinearLayout.HORIZONTAL);
-        numbers.setPadding(0, dp(10), 0, dp(6));
+        LinearLayout scores = uiKit.horizontal();
+        scores.setPadding(0, uiKit.dp(Ui.S4), 0, 0);
 
-        numbers.addView(numberBlock("AI-GENERATED", head.optInt("generated_pct"), ACCENT), weight());
-        numbers.addView(numberBlock("AUTHENTIC", head.optInt("authentic_pct"), TEXT), weight());
-        headCard.addView(numbers);
+        LinearLayout generated = uiKit.vertical();
+        generated.addView(uiKit.caption("AI-generated"));
+        generated.addView(uiKit.text(head.optInt("generated_pct") + "%", Ui.NUMERAL, Ui.RED, true));
+        scores.addView(generated, uiKit.weight(1f));
+
+        LinearLayout authentic = uiKit.vertical();
+        authentic.setGravity(Gravity.END);
+        TextView authCap = uiKit.caption("Authentic");
+        authCap.setGravity(Gravity.END);
+        authentic.addView(authCap);
+        TextView authNum = uiKit.text(head.optInt("authentic_pct") + "%", Ui.NUMERAL, Ui.GREEN, true);
+        authNum.setGravity(Gravity.END);
+        authentic.addView(authNum);
+        scores.addView(authentic, uiKit.weight(1f));
+        headline.addView(scores);
+
+        LinearLayout bar = uiKit.horizontal();
+        bar.setPadding(0, uiKit.dp(Ui.S2), 0, uiKit.dp(Ui.S3));
+        View genBar = new View(this);
+        genBar.setBackgroundColor(Ui.RED);
+        bar.addView(genBar, new LinearLayout.LayoutParams(0, uiKit.dp(12),
+                Math.max(1, head.optInt("generated_pct"))));
+        View authBar = new View(this);
+        authBar.setBackgroundColor(Ui.GREEN);
+        bar.addView(authBar, new LinearLayout.LayoutParams(0, uiKit.dp(12),
+                Math.max(1, head.optInt("authentic_pct"))));
+        headline.addView(bar);
 
         String label = verdict.optString("label");
-        int verdictColor = ALARM;
         String lower = label.toLowerCase();
+        TextView chip;
         if (lower.contains("no evidence")) {
-            verdictColor = GOOD;
+            chip = uiKit.chip(label, Ui.CHIP_GREEN_BG, Ui.CHIP_GREEN_LINE, Ui.GREEN);
         } else if (lower.contains("conflicting")) {
-            verdictColor = WARN;
+            chip = uiKit.chip(label, Ui.CHIP_GREY_BG, Ui.CHIP_GREY_LINE, Ui.INK2);
+        } else {
+            chip = uiKit.chip(label, Ui.CHIP_RED_BG, Ui.CHIP_RED_LINE, Ui.RED);
         }
-        headCard.addView(line(label, verdictColor, 17, true));
+        LinearLayout chipRow = uiKit.horizontal();
+        chipRow.addView(chip);
+        headline.addView(chipRow);
 
-        TextView confidence = line("Confidence: " + verdict.optString("confidence")
-                + "  ·  " + head.optString("sentence"), MUTED, 12, false);
-        confidence.setPadding(0, dp(6), 0, 0);
-        headCard.addView(confidence);
+        TextView sentence = uiKit.text(head.optString("sentence"), Ui.BODY, Ui.INK2, false);
+        sentence.setPadding(0, uiKit.dp(Ui.S3), 0, 0);
+        headline.addView(sentence);
+
+        LinearLayout confRow = uiKit.horizontal();
+        confRow.setPadding(0, uiKit.dp(Ui.S2), 0, 0);
+        TextView confCap = uiKit.caption("Confidence");
+        confRow.addView(confCap);
+        TextView confValue = uiKit.text(verdict.optString("confidence").toUpperCase(), Ui.CAPTION,
+                "high".equalsIgnoreCase(verdict.optString("confidence")) ? Ui.GREEN : Ui.AMBER, true);
+        confValue.setPadding(uiKit.dp(Ui.S2), 0, 0, 0);
+        confRow.addView(confValue);
+        headline.addView(confRow);
 
         if (decay != null) {
-            TextView decayLine = line("Evidence decay " + decay.optInt("remaining_pct") + "%  ·  "
-                    + decay.optString("sentence"), MUTED, 12, false);
-            decayLine.setPadding(0, dp(8), 0, 0);
-            headCard.addView(decayLine);
+            headline.addView(uiKit.divider());
+            LinearLayout decayTop = uiKit.horizontal();
+            TextView decayNum = uiKit.text(decay.optInt("remaining_pct") + "%", 22, Ui.NAVY, true);
+            decayTop.addView(decayNum);
+            TextView decayLabel = uiKit.text("evidence still intact", Ui.SECONDARY, Ui.MUTED, false);
+            decayLabel.setPadding(uiKit.dp(Ui.S2), 0, 0, 0);
+            decayTop.addView(decayLabel);
+            headline.addView(decayTop);
+
+            LinearLayout decayBar = uiKit.horizontal();
+            decayBar.setPadding(0, uiKit.dp(Ui.S1), 0, uiKit.dp(Ui.S2));
+            View fill = new View(this);
+            fill.setBackgroundColor(Ui.NAVY);
+            decayBar.addView(fill, new LinearLayout.LayoutParams(0, uiKit.dp(6),
+                    Math.max(1, decay.optInt("remaining_pct"))));
+            View rest = new View(this);
+            rest.setBackgroundColor(Color.parseColor("#ececf1"));
+            decayBar.addView(rest, new LinearLayout.LayoutParams(0, uiKit.dp(6),
+                    Math.max(1, 100 - decay.optInt("remaining_pct"))));
+            headline.addView(decayBar);
+
+            TextView decaySentence = uiKit.text(decay.optString("sentence"), Ui.SECONDARY, Ui.INK2, false);
+            headline.addView(decaySentence);
         }
-        body.addView(headCard);
+        reportBody.addView(headline);
 
         JSONArray layers = report.optJSONArray("layers");
         for (int i = 0; layers != null && i < layers.length(); i++) {
-            JSONObject layer = layers.getJSONObject(i);
-            LinearLayout card = newCard();
-
-            LinearLayout header = new LinearLayout(this);
-            header.setOrientation(LinearLayout.HORIZONTAL);
-            TextView name = line(layer.optString("name"), TEXT, 15, true);
-            header.addView(name, weight());
-
-            int score = layer.has("score") && !layer.isNull("score") ? layer.optInt("score") : -1;
-            TextView scoreView = line(score < 0 ? "not scored" : score + "/100",
-                    score < 0 ? MUTED : (score >= 60 ? ALARM : (score >= 30 ? WARN : GOOD)), 13, true);
-            scoreView.setGravity(Gravity.END);
-            header.addView(scoreView);
-            card.addView(header);
-
-            JSONArray findings = layer.optJSONArray("findings");
-
-            // On a layer with one finding the summary is the finding's own title again, so show it once.
-            boolean summaryRepeatsFinding = false;
-            if (findings != null && findings.length() == 1) {
-                String findingTitle = findings.getJSONObject(0).optString("title").trim();
-                String summaryText = layer.optString("summary").trim();
-                if (findingTitle.length() > 0 && summaryText.length() > 0
-                        && (summaryText.startsWith(findingTitle) || findingTitle.startsWith(summaryText))) {
-                    summaryRepeatsFinding = true;
-                }
-            }
-            if (!summaryRepeatsFinding && layer.optString("summary").length() > 0) {
-                TextView summary = line(layer.optString("summary"), MUTED, 12, false);
-                summary.setPadding(0, dp(4), 0, dp(2));
-                card.addView(summary);
-            }
-            for (int f = 0; findings != null && f < findings.length(); f++) {
-                JSONObject finding = findings.getJSONObject(f);
-                String points = finding.optInt("points", 0) == 0 ? ""
-                        : " (" + (finding.optInt("points") > 0 ? "+" : "") + finding.optInt("points") + ")";
-                TextView title = line("· " + finding.optString("title") + points, TEXT, 12, false);
-                title.setPadding(0, dp(6), 0, 0);
-                card.addView(title);
-                if (finding.optString("detail").length() > 0) {
-                    TextView detail = line(finding.optString("detail"), MUTED, 11, false);
-                    detail.setPadding(dp(10), dp(2), 0, 0);
-                    card.addView(detail);
-                }
-            }
-            body.addView(card);
+            reportBody.addView(layerCard(layers.getJSONObject(i)));
         }
 
-        LinearLayout limits = newCard();
-        limits.addView(line("What this report cannot tell you", TEXT, 14, true));
+        LinearLayout limits = uiKit.softCard();
+        limits.addView(uiKit.sectionTitle("What this report cannot tell you"));
         JSONArray limitations = report.optJSONArray("limitations");
         for (int i = 0; limitations != null && i < limitations.length(); i++) {
-            TextView item = line("– " + limitations.optString(i), MUTED, 11, false);
-            item.setPadding(0, dp(4), 0, 0);
+            TextView item = uiKit.text(limitations.optString(i), Ui.SECONDARY, Ui.INK2, false);
+            item.setPadding(0, uiKit.dp(Ui.S1), 0, 0);
             limits.addView(item);
         }
-        body.addView(limits);
-
-        LinearLayout footer = newCard();
-        footer.addView(line("SHA-256 " + (fileInfo != null ? fileInfo.optString("sha256") : ""), MUTED, 10, false));
-        footer.addView(line("Analysis ran on this device. Nothing was uploaded.", MUTED, 11, false));
-        body.addView(footer);
+        TextView sha = uiKit.text("SHA-256 " + (fileInfo != null ? fileInfo.optString("sha256") : ""),
+                Ui.CAPTION, Ui.MUTED, false);
+        sha.setPadding(0, uiKit.dp(Ui.S3), 0, 0);
+        limits.addView(sha);
+        reportBody.addView(limits);
     }
 
-    private void renderPlain(String text) {
-        body.removeAllViews();
-        LinearLayout card = newCard();
-        TextView view = line(text == null ? "No report text." : text, TEXT, 11, false);
-        view.setTypeface(Typeface.MONOSPACE);
-        view.setTextIsSelectable(true);
-        card.addView(view);
-        body.addView(card);
+    private LinearLayout layerCard(JSONObject layer) throws Exception {
+        LinearLayout card = uiKit.card();
+        LinearLayout header = uiKit.horizontal();
+        header.addView(uiKit.text(layer.optString("name"), Ui.BODY, Ui.INK, true), uiKit.weight(1f));
+
+        int score = layer.has("score") && !layer.isNull("score") ? layer.optInt("score") : -1;
+        TextView chip = score < 0
+                ? uiKit.chip("Not scored", Ui.CHIP_GREY_BG, Ui.CHIP_GREY_LINE, Ui.MUTED)
+                : uiKit.chip(score + " / 100", score >= 60 ? Ui.CHIP_RED_BG : Ui.CHIP_GREY_BG,
+                        score >= 60 ? Ui.CHIP_RED_LINE : Ui.CHIP_GREY_LINE,
+                        score >= 60 ? Ui.RED : Ui.INK2);
+        header.addView(chip);
+        card.addView(header);
+
+        if (layer.optString("summary").length() > 0) {
+            TextView summary = uiKit.text(layer.optString("summary"), Ui.SECONDARY, Ui.INK2, false);
+            summary.setPadding(0, uiKit.dp(Ui.S2), 0, 0);
+            card.addView(summary);
+        }
+
+        JSONArray findings = layer.optJSONArray("findings");
+        for (int f = 0; findings != null && f < findings.length(); f++) {
+            JSONObject finding = findings.getJSONObject(f);
+            LinearLayout row = uiKit.horizontal();
+            row.setGravity(Gravity.TOP);
+            row.setPadding(0, uiKit.dp(Ui.S3), 0, 0);
+
+            View border = new View(this);
+            border.setBackgroundColor(finding.optInt("points", 0) != 0 ? Ui.AMBER : Ui.LINE);
+            row.addView(border, new LinearLayout.LayoutParams(uiKit.dp(3),
+                    ViewGroup.LayoutParams.MATCH_PARENT));
+
+            LinearLayout body = uiKit.vertical();
+            body.setPadding(uiKit.dp(Ui.S3), 0, 0, 0);
+            String points = finding.optInt("points", 0) == 0 ? ""
+                    : "  (" + (finding.optInt("points") > 0 ? "+" : "") + finding.optInt("points") + ")";
+            body.addView(uiKit.text(finding.optString("title") + points, Ui.SECONDARY, Ui.INK, true));
+            if (finding.optString("detail").length() > 0) {
+                TextView detail = uiKit.text(finding.optString("detail"), Ui.SECONDARY, Ui.INK2, false);
+                detail.setPadding(0, uiKit.dp(Ui.S1), 0, 0);
+                body.addView(detail);
+            }
+            row.addView(body, uiKit.weight(1f));
+            card.addView(row);
+        }
+        return card;
     }
 
-    // ---------------------------------------------------------------- sanitize tab
+    // ---------------------------------------------------------------- sanitize
+
+    private LinearLayout buildSanitizeScreen() {
+        LinearLayout screen = uiKit.vertical();
+
+        LinearLayout head = uiKit.card();
+        head.addView(uiKit.sectionTitle("Images"));
+        TextView hint = uiKit.text("Pick one or several. Each file gets its own result and its own copy.",
+                Ui.SECONDARY, Ui.MUTED, false);
+        hint.setPadding(0, uiKit.dp(Ui.S1), 0, uiKit.dp(Ui.S3));
+        head.addView(hint);
+
+        TextView pick = uiKit.button("Pick images", false);
+        pick.setOnClickListener(v -> pickImages());
+        head.addView(pick, uiKit.fill());
+
+        fileList = uiKit.vertical();
+        fileList.setPadding(0, uiKit.dp(Ui.S2), 0, 0);
+        head.addView(fileList);
+        screen.addView(head);
+
+        LinearLayout modeCard = uiKit.card();
+        modeCard.addView(uiKit.sectionTitle("What to do"));
+        modeList = uiKit.vertical();
+        modeList.setPadding(0, uiKit.dp(Ui.S2), 0, 0);
+        modeCard.addView(modeList);
+        screen.addView(modeCard);
+
+        TextView run = uiKit.button("Run sanitize", true);
+        run.setOnClickListener(v -> runSanitizeBatch());
+        LinearLayout runRow = uiKit.vertical();
+        runRow.setPadding(0, uiKit.dp(Ui.S3), 0, 0);
+        runRow.addView(run, uiKit.fill());
+        screen.addView(runRow);
+
+        batchResults = uiKit.vertical();
+        screen.addView(batchResults);
+        paintModeRows();
+        updateFileList();
+        return screen;
+    }
+
+    private void paintModeRows() {
+        if (modeList == null) {
+            return;
+        }
+        modeList.removeAllViews();
+        for (int i = 0; i < modeIds.length; i++) {
+            final String mode = modeIds[i];
+            boolean selected = mode.equals(selectedMode);
+            LinearLayout row = uiKit.horizontal();
+            row.setMinimumHeight(uiKit.dp(56));
+            row.setPadding(uiKit.dp(Ui.S3), uiKit.dp(Ui.S2), uiKit.dp(Ui.S3), uiKit.dp(Ui.S2));
+            row.setBackground(uiKit.surface(selected ? Ui.SELECTED : Ui.PANEL, Ui.R_CONTROL,
+                    selected ? Ui.NAVY : Ui.LINE, 1));
+            LinearLayout.LayoutParams params = uiKit.fill();
+            params.setMargins(0, 0, 0, uiKit.dp(Ui.S2));
+            row.setLayoutParams(params);
+
+            LinearLayout body = uiKit.vertical();
+            body.addView(uiKit.text(modeTitles[i], Ui.BODY, selected ? Ui.NAVY : Ui.INK, true));
+            TextView detail = uiKit.text(modeDetail[i], Ui.CAPTION, Ui.MUTED, false);
+            detail.setPadding(0, uiKit.dp(2), 0, 0);
+            body.addView(detail);
+            row.addView(body, uiKit.weight(1f));
+
+            TextView mark = uiKit.text(selected ? "SELECTED" : "", Ui.CAPTION,
+                    selected ? Ui.NAVY : Ui.MUTED, true);
+            row.addView(mark);
+
+            row.setOnClickListener(v -> {
+                selectedMode = mode;
+                paintModeRows();
+            });
+            modeList.addView(row);
+        }
+    }
 
     private void pickImages() {
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
@@ -709,10 +732,8 @@ public class MainActivity extends Activity {
         sanitizeInputs.clear();
         try {
             if (data.getClipData() != null) {
-                int count = data.getClipData().getItemCount();
-                for (int i = 0; i < count; i++) {
-                    Uri uri = data.getClipData().getItemAt(i).getUri();
-                    sanitizeInputs.add(copyToCache(uri));
+                for (int i = 0; i < data.getClipData().getItemCount(); i++) {
+                    sanitizeInputs.add(copyToCache(data.getClipData().getItemAt(i).getUri()));
                 }
             } else if (data.getData() != null) {
                 sanitizeInputs.add(copyToCache(data.getData()));
@@ -721,23 +742,45 @@ public class MainActivity extends Activity {
             setStatus("Could not read those files: " + error);
             return;
         }
-        updateFilesLabel();
+        updateFileList();
         setStatus(sanitizeInputs.size() + " image(s) ready.");
     }
 
-    private void updateFilesLabel() {
-        if (sanitizeInputs.isEmpty()) {
-            sanitizeFilesLabel.setText("No images chosen yet. Running now uses the bundled sample.");
+    private void updateFileList() {
+        if (fileList == null) {
             return;
         }
-        StringBuilder names = new StringBuilder();
-        for (int i = 0; i < sanitizeInputs.size(); i++) {
-            if (i > 0) {
-                names.append(", ");
-            }
-            names.append(sanitizeInputs.get(i).getName());
+        fileList.removeAllViews();
+        if (sanitizeInputs.isEmpty()) {
+            TextView empty = uiKit.text("No images chosen. Running now uses the bundled sample.",
+                    Ui.CAPTION, Ui.MUTED, false);
+            empty.setPadding(0, uiKit.dp(Ui.S2), 0, 0);
+            fileList.addView(empty);
+            return;
         }
-        sanitizeFilesLabel.setText(sanitizeInputs.size() + " image(s): " + names);
+        for (int i = 0; i < sanitizeInputs.size(); i++) {
+            File file = sanitizeInputs.get(i);
+            LinearLayout row = uiKit.horizontal();
+            row.setPadding(0, uiKit.dp(Ui.S2), 0, 0);
+
+            ImageView thumb = new ImageView(this);
+            try {
+                thumb.setImageBitmap(BitmapFactory.decodeFile(file.getAbsolutePath()));
+            } catch (Throwable ignored) {
+                // A file we cannot decode still gets a row, just without a preview.
+            }
+            thumb.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            GradientDrawable thumbBg = uiKit.surface(Color.parseColor("#ececf1"), 6, 0, 0);
+            thumb.setBackground(thumbBg);
+            row.addView(thumb, new LinearLayout.LayoutParams(uiKit.dp(38), uiKit.dp(38)));
+
+            LinearLayout meta = uiKit.vertical();
+            meta.setPadding(uiKit.dp(Ui.S3), 0, 0, 0);
+            meta.addView(uiKit.text(file.getName(), Ui.SECONDARY, Ui.INK, true));
+            meta.addView(uiKit.text((file.length() / 1024) + " KB", Ui.CAPTION, Ui.MUTED, false));
+            row.addView(meta, uiKit.weight(1f));
+            fileList.addView(row);
+        }
     }
 
     private File sampleFile() throws Exception {
@@ -758,10 +801,9 @@ public class MainActivity extends Activity {
 
     private void runSanitizeBatch() {
         final String mode = selectedMode;
-        setStatus("Sanitizing (" + mode.replace("_", " ") + ")…");
+        setStatus("Sanitizing…");
         worker.execute(() -> {
             List<String> results = new ArrayList<>();
-            String failure = null;
             try {
                 List<File> inputs = new ArrayList<>(sanitizeInputs);
                 if (inputs.isEmpty()) {
@@ -782,8 +824,6 @@ public class MainActivity extends Activity {
                             target.getAbsolutePath(), mode).toString();
                     results.add(json);
                     try {
-                        // A second copy inside the app's private files, so the file can be read back
-                        // from the device for verification without asking for any permission.
                         JSONObject parsed = new JSONObject(json);
                         File internal = new File(getFilesDir(), "sanitized");
                         if (internal.exists() || internal.mkdirs()) {
@@ -803,16 +843,15 @@ public class MainActivity extends Activity {
                     try {
                         renderBatchResults(results);
                         setStatus("Sanitize done in " + (elapsed / 1000.0) + " s for "
-                                + results.size() + " file(s). Nothing left this device.");
+                                + results.size() + " file(s).");
                     } catch (Throwable layoutError) {
                         Log.i(TAG, "SANITIZE_LAYOUT_FAILED " + layoutError);
                         setStatus("Sanitize ran but the result could not be drawn: " + layoutError);
                     }
                 });
             } catch (Throwable error) {
-                failure = String.valueOf(error);
                 Log.i(TAG, "SANITIZE_FAILED " + error);
-                final String message = failure;
+                final String message = String.valueOf(error);
                 ui.post(() -> setStatus("Sanitize failed: " + message));
             }
         });
@@ -840,32 +879,46 @@ public class MainActivity extends Activity {
     }
 
     private LinearLayout sanitizeResultCard(JSONObject result) throws Exception {
-        LinearLayout card = newCard();
-        card.addView(line(result.optString("label"), TEXT, 15, true));
+        LinearLayout card = uiKit.card();
 
-        TextView fileName = line(result.optString("output_name"), MUTED, 12, false);
-        fileName.setPadding(0, dp(3), 0, dp(8));
-        card.addView(fileName);
+        LinearLayout header = uiKit.horizontal();
+        header.addView(uiKit.text(result.optString("label"), Ui.BODY, Ui.INK, true), uiKit.weight(1f));
+        if (result.optBoolean("pixels_changed")) {
+            header.addView(uiKit.chip("Pixels changed", Ui.CHIP_RED_BG, Ui.CHIP_RED_LINE, Ui.RED));
+        } else {
+            header.addView(uiKit.chip("File only", Ui.CHIP_GREEN_BG, Ui.CHIP_GREEN_LINE, Ui.GREEN));
+        }
+        card.addView(header);
+
+        TextView name = uiKit.text(result.optString("output_name"), Ui.SECONDARY, Ui.MUTED, false);
+        name.setPadding(0, uiKit.dp(Ui.S1), 0, uiKit.dp(Ui.S2));
+        card.addView(name);
 
         JSONArray steps = result.optJSONArray("steps");
         for (int i = 0; steps != null && i < steps.length(); i++) {
             JSONObject step = steps.getJSONObject(i);
-            TextView action = line((i + 1) + ". " + step.optString("action"), TEXT, 12, false);
-            action.setPadding(0, dp(6), 0, 0);
-            card.addView(action);
-            TextView detail = line(step.optString("detail"), MUTED, 11, false);
-            detail.setPadding(dp(12), dp(2), 0, 0);
-            card.addView(detail);
+            LinearLayout row = uiKit.horizontal();
+            row.setGravity(Gravity.TOP);
+            row.setPadding(0, uiKit.dp(Ui.S1), 0, 0);
+            TextView index = uiKit.text((i + 1) + "", Ui.CAPTION, Ui.NAVY, true);
+            index.setWidth(uiKit.dp(Ui.S4));
+            row.addView(index);
+            LinearLayout body = uiKit.vertical();
+            body.addView(uiKit.text(step.optString("action"), Ui.SECONDARY, Ui.INK, true));
+            TextView detail = uiKit.text(step.optString("detail"), Ui.CAPTION, Ui.MUTED, false);
+            detail.setPadding(0, uiKit.dp(1), 0, 0);
+            body.addView(detail);
+            row.addView(body, uiKit.weight(1f));
+            card.addView(row);
         }
 
         JSONArray removed = result.optJSONArray("removed");
         if (removed != null && removed.length() > 0) {
-            TextView title = line("Removed from the file", TEXT, 12, true);
-            title.setPadding(0, dp(10), 0, 0);
-            card.addView(title);
+            card.addView(uiKit.divider());
+            card.addView(uiKit.caption("Removed from the file"));
             for (int i = 0; i < removed.length(); i++) {
-                TextView item = line("- " + removed.optString(i), MUTED, 11, false);
-                item.setPadding(dp(12), dp(2), 0, 0);
+                TextView item = uiKit.text(removed.optString(i), Ui.SECONDARY, Ui.INK2, false);
+                item.setPadding(0, uiKit.dp(2), 0, 0);
                 card.addView(item);
             }
         }
@@ -873,37 +926,26 @@ public class MainActivity extends Activity {
         JSONObject before = result.optJSONObject("before");
         JSONObject after = result.optJSONObject("after");
         if (before != null && after != null) {
-            TextView b = line("Before: AI-generated " + before.optInt("generated_pct")
-                    + "% - " + before.optString("verdict"), MUTED, 11, false);
-            b.setPadding(0, dp(10), 0, 0);
-            card.addView(b);
-            card.addView(line("After: AI-generated " + after.optInt("generated_pct")
-                    + "% - " + after.optString("verdict"), MUTED, 11, false));
+            card.addView(uiKit.divider());
+            LinearLayout pair = uiKit.horizontal();
+            pair.addView(uiKit.text("Before  " + before.optInt("generated_pct") + "%", Ui.SECONDARY,
+                    Ui.MUTED, false));
+            TextView arrow = uiKit.text("   →   ", Ui.SECONDARY, Ui.MUTED, false);
+            pair.addView(arrow);
+            pair.addView(uiKit.text("After  " + after.optInt("generated_pct") + "%", Ui.SECONDARY,
+                    Ui.INK, true));
+            card.addView(pair);
         }
 
-        if (result.optBoolean("pixels_changed")) {
-            TextView warn = line("Pixels changed", WARN, 12, true);
-            warn.setPadding(0, dp(10), 0, 0);
-            card.addView(warn);
-        }
-
-        TextView note = line(result.optString("note"), MUTED, 11, false);
-        note.setPadding(0, dp(8), 0, dp(10));
+        TextView note = uiKit.text(result.optString("note"), Ui.CAPTION, Ui.MUTED, false);
+        note.setPadding(0, uiKit.dp(Ui.S2), 0, uiKit.dp(Ui.S3));
         card.addView(note);
 
         final File output = new File(result.optString("output"));
-        final String name = result.optString("output_name");
-        Button save = new Button(this);
-        save.setText("DOWNLOAD");
-        save.setTextSize(12);
-        save.setAllCaps(true);
-        save.setPadding(0, 0, 0, 0);
-        save.setIncludeFontPadding(false);
-        save.setTextColor(Color.parseColor("#0B1020"));
-        save.setBackground(fill());
-        save.setOnClickListener(v -> saveCopy(output, name));
-        card.addView(save, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(44)));
+        final String outputName = result.optString("output_name");
+        TextView save = uiKit.button("Download", false);
+        save.setOnClickListener(v -> saveCopy(output, outputName));
+        card.addView(save, uiKit.fill());
         return card;
     }
 
@@ -934,7 +976,7 @@ public class MainActivity extends Activity {
             while ((read = in.read(buffer)) > 0) {
                 out.write(buffer, 0, read);
             }
-            setStatus("Saved a copy of " + pendingSave.getName() + " to the location you chose.");
+            setStatus("Saved a copy of " + pendingSave.getName() + ".");
         } catch (Throwable error) {
             setStatus("Could not save the copy: " + error);
         } finally {
@@ -942,107 +984,114 @@ public class MainActivity extends Activity {
         }
     }
 
-    // ---------------------------------------------------------------- sanitize
+    // ---------------------------------------------------------------- settings, about, record
 
-    private void addSanitizeCard() {
-        LinearLayout card = newCard();
-        card.addView(line("Sanitize this file", TEXT, 15, true));
-        TextView explain = line("Four separate actions. Each one writes a new file and says exactly what it did.",
-                MUTED, 12, false);
-        explain.setPadding(0, dp(4), 0, dp(10));
-        card.addView(explain);
+    private LinearLayout buildSettingsScreen() {
+        LinearLayout screen = uiKit.vertical();
 
-        String[] modes = {"strip_metadata", "reencode", "roundtrip", "reset"};
-        String[] labels = {"STRIP METADATA", "RE-ENCODE", "ROUNDTRIP", "RESET (ALL)"};
+        LinearLayout engine = uiKit.card();
+        engine.addView(uiKit.sectionTitle("Engine"));
+        TextView engineLine = uiKit.text("TrustFrame engine, running inside this app.", Ui.SECONDARY,
+                Ui.INK2, false);
+        engineLine.setPadding(0, uiKit.dp(Ui.S1), 0, 0);
+        engine.addView(engineLine);
+        engineVersionLine = uiKit.text("Version: starting", Ui.CAPTION, Ui.MUTED, false);
+        engineVersionLine.setPadding(0, uiKit.dp(Ui.S2), 0, 0);
+        engine.addView(engineVersionLine);
+        screen.addView(engine);
 
-        LinearLayout rowOne = new LinearLayout(this);
-        rowOne.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout rowTwo = new LinearLayout(this);
-        rowTwo.setOrientation(LinearLayout.HORIZONTAL);
-        rowTwo.setPadding(0, dp(8), 0, 0);
-
-        for (int i = 0; i < modes.length; i++) {
-            final String mode = modes[i];
-            Button button = new Button(this);
-            button.setText(labels[i]);
-            button.setTextSize(11);
-            button.setAllCaps(true);
-            button.setPadding(0, 0, 0, 0);
-            button.setIncludeFontPadding(false);
-            button.setTextColor(TEXT);
-            button.setBackground(outline());
-            button.setOnClickListener(v -> runSanitize(mode));
-            LinearLayout.LayoutParams params =
-                    new LinearLayout.LayoutParams(0, dp(44), 1f);
-            if (i % 2 == 1) {
-                params.setMargins(dp(8), 0, 0, 0);
+        LinearLayout record = uiKit.card();
+        record.addView(uiKit.sectionTitle("Run record"));
+        TextView recordLine = uiKit.text("Every sanitize run is kept on this device with its time, "
+                + "mode and steps. Nothing is written into the output file.", Ui.SECONDARY, Ui.INK2, false);
+        recordLine.setPadding(0, uiKit.dp(Ui.S1), 0, uiKit.dp(Ui.S3));
+        record.addView(recordLine);
+        TextView clear = uiKit.destructiveButton("Clear the record");
+        clear.setOnClickListener(v -> {
+            try (FileWriter writer = new FileWriter(sanitizeLogFile(), false)) {
+                writer.write("");
+            } catch (Throwable error) {
+                setStatus("Could not clear the record: " + error);
+                return;
             }
-            if (i < 2) {
-                rowOne.addView(button, params);
-            } else {
-                rowTwo.addView(button, params);
-            }
-        }
-        card.addView(rowOne);
-        card.addView(rowTwo);
+            setStatus("Run record cleared.");
+        });
+        record.addView(clear, uiKit.fill());
+        screen.addView(record);
 
-        TextView roundtripNote = line("Roundtrip and Reset change the pixels, not only the file: they destroy "
-                + "evidence, and our own detector reports a resampling trace on the result.", MUTED, 11, false);
-        roundtripNote.setPadding(0, dp(10), 0, 0);
-        card.addView(roundtripNote);
-
-        body.addView(card);
-
-        sanitizeResult = new LinearLayout(this);
-        sanitizeResult.setOrientation(LinearLayout.VERTICAL);
-        body.addView(sanitizeResult);
+        LinearLayout privacy = uiKit.softCard();
+        privacy.addView(uiKit.sectionTitle("Privacy"));
+        TextView privacyLine = uiKit.text("No account, no upload, no network call with an image. "
+                + "The app asks for no permissions beyond picking a file you choose.",
+                Ui.SECONDARY, Ui.INK2, false);
+        privacyLine.setPadding(0, uiKit.dp(Ui.S1), 0, 0);
+        privacy.addView(privacyLine);
+        screen.addView(privacy);
+        return screen;
     }
 
-    private void runSanitize(String mode) {
-        if (currentFile == null) {
-            setStatus("Analyse a file first.");
-            return;
+    private String engineVersionText() {
+        try {
+            return Python.getInstance().getModule("runner").callAttr("version").toString();
+        } catch (Throwable error) {
+            return "not running";
         }
-        final File source = currentFile;
-        setStatus("Sanitizing (" + mode.replace("_", " ") + ")…");
-        worker.execute(() -> {
-            try {
-                File outDir = getExternalFilesDir(null);
-                if (outDir == null) {
-                    outDir = getCacheDir();
-                }
-                File target = new File(outDir, "sanitized");
-                if (!target.exists() && !target.mkdirs()) {
-                    throw new IllegalStateException("could not create " + target);
-                }
-                long started = System.currentTimeMillis();
-                PyObject runner = Python.getInstance().getModule("runner");
-                String json = runner.callAttr("sanitize_json", source.getAbsolutePath(),
-                        target.getAbsolutePath(), mode).toString();
-                long took = System.currentTimeMillis() - started;
-                JSONObject result = new JSONObject(json);
-                Log.i(TAG, "SANITIZE_READY mode=" + mode + " took_ms=" + took);
-                ui.post(() -> {
-                    try {
-                        renderSanitizeResult(result, took);
-                        setStatus("Sanitize done in " + (took / 1000.0) + " s. Nothing left this device.");
-                    } catch (Throwable layoutError) {
-                        Log.i(TAG, "SANITIZE_LAYOUT_FAILED " + layoutError);
-                        setStatus("Sanitize ran but the result could not be drawn: " + layoutError);
-                    }
-                });
-            } catch (Throwable error) {
-                Log.i(TAG, "SANITIZE_FAILED " + error);
-                ui.post(() -> setStatus("Sanitize failed: " + error));
-            }
-        });
+    }
+
+    private LinearLayout buildAboutScreen() {
+        LinearLayout screen = uiKit.vertical();
+
+        LinearLayout card = uiKit.card();
+        card.addView(uiKit.text("TrustFrame", Ui.DISPLAY, Ui.INK, true));
+        TextView lead = uiKit.text("An evidence report for an image, not a verdict on it. "
+                + "Every layer is scored separately and the report says what it cannot tell you.",
+                Ui.SECONDARY, Ui.INK2, false);
+        lead.setPadding(0, uiKit.dp(Ui.S2), 0, 0);
+        card.addView(lead);
+        card.addView(uiKit.divider());
+        card.addView(uiKit.text("The three conclusions", Ui.SECONDARY, Ui.INK, true));
+        String[] states = {"Strong evidence of generation", "No evidence of generation found",
+                "Conflicting evidence"};
+        for (String state : states) {
+            TextView row = uiKit.text(state, Ui.SECONDARY, Ui.INK2, false);
+            row.setPadding(0, uiKit.dp(Ui.S1), 0, 0);
+            card.addView(row);
+        }
+        screen.addView(card);
+
+        LinearLayout limits = uiKit.softCard();
+        limits.addView(uiKit.sectionTitle("What this cannot tell you"));
+        String[] items = {"No layer can prove an image is authentic. A clean report means no evidence was found.",
+                "Metadata can be edited or stripped by anyone, and a C2PA manifest can be removed by re-saving.",
+                "A learned detector is not bundled in this build, so nothing here is a model's opinion.",
+                "Roundtrip and Reset destroy evidence on purpose. That is not the same as undetectable."};
+        for (String item : items) {
+            TextView row = uiKit.text(item, Ui.CAPTION, Ui.INK2, false);
+            row.setPadding(0, uiKit.dp(Ui.S2), 0, 0);
+            limits.addView(row);
+        }
+        screen.addView(limits);
+
+        LinearLayout build = uiKit.softCard();
+        build.addView(uiKit.caption("Build"));
+        build.addView(uiKit.text(appVersionText(), Ui.SECONDARY, Ui.INK2, false));
+        screen.addView(build);
+        return screen;
+    }
+
+    private String appVersionText() {
+        try {
+            return getPackageManager().getPackageInfo(getPackageName(), 0).versionName
+                    + "  (engine " + engineVersionText() + ")";
+        } catch (Throwable error) {
+            return "unknown";
+        }
     }
 
     private File sanitizeLogFile() {
         return new File(getFilesDir(), "sanitize-log.jsonl");
     }
 
-    /** The in-app record: one line per run, so what happened to a file can be read back later. */
     private void appendSanitizeLog(JSONObject result) {
         try {
             JSONObject entry = new JSONObject();
@@ -1060,22 +1109,22 @@ public class MainActivity extends Activity {
                 writer.write(entry.toString());
                 writer.write("\n");
             }
-        } catch (Throwable ignored) {
+        } catch (Throwable error) {
             Log.i(TAG, "SANITIZE_LOG_FAILED");
         }
     }
 
-    private void addRecentRuns(LinearLayout card) {
+    private void addRecentRuns(LinearLayout parent) {
         File file = sanitizeLogFile();
         if (!file.exists()) {
             return;
         }
         List<String> lines = new ArrayList<>();
         try (BufferedReader reader = new BufferedReader(new FileReader(file))) {
-            String text;
-            while ((text = reader.readLine()) != null) {
-                if (text.trim().length() > 0) {
-                    lines.add(text);
+            String line;
+            while ((line = reader.readLine()) != null) {
+                if (line.trim().length() > 0) {
+                    lines.add(line);
                 }
             }
         } catch (Throwable error) {
@@ -1084,9 +1133,8 @@ public class MainActivity extends Activity {
         if (lines.isEmpty()) {
             return;
         }
-        TextView title = line("Earlier runs on this device", TEXT, 12, true);
-        title.setPadding(0, dp(12), 0, 0);
-        card.addView(title);
+        LinearLayout card = uiKit.softCard();
+        card.addView(uiKit.caption("Earlier runs on this device"));
         int shown = 0;
         for (int i = lines.size() - 1; i >= 0 && shown < 4; i--, shown++) {
             try {
@@ -1095,96 +1143,18 @@ public class MainActivity extends Activity {
                 StringBuilder chain = new StringBuilder();
                 for (int k = 0; actions != null && k < actions.length(); k++) {
                     if (k > 0) {
-                        chain.append(" > ");
+                        chain.append("  >  ");
                     }
                     chain.append(actions.optString(k));
                 }
-                TextView row = line(entry.optString("at") + "  " + entry.optString("label") + ": "
-                        + chain, MUTED, 10, false);
-                row.setPadding(dp(8), dp(3), 0, 0);
+                TextView row = uiKit.text(entry.optString("at") + "   " + entry.optString("label")
+                        + ": " + chain, Ui.CAPTION, Ui.INK2, false);
+                row.setPadding(0, uiKit.dp(Ui.S1), 0, 0);
                 card.addView(row);
             } catch (Throwable ignored) {
                 // A damaged line is skipped rather than breaking the screen.
             }
         }
-    }
-
-    private void renderSanitizeResult(JSONObject result, long took) throws Exception {
-        appendSanitizeLog(result);
-        sanitizeResult.removeAllViews();
-        LinearLayout card = newCard();
-
-        card.addView(line("Sanitize — " + result.optString("label"), TEXT, 15, true));
-        TextView detail = line(result.optString("detail"), MUTED, 12, false);
-        detail.setPadding(0, dp(4), 0, dp(8));
-        card.addView(detail);
-
-        card.addView(line("What was done", TEXT, 12, true));
-        JSONArray steps = result.optJSONArray("steps");
-        for (int i = 0; steps != null && i < steps.length(); i++) {
-            JSONObject step = steps.getJSONObject(i);
-            TextView action = line((i + 1) + ". " + step.optString("action"), TEXT, 12, false);
-            action.setPadding(0, dp(6), 0, 0);
-            card.addView(action);
-            TextView stepDetail = line(step.optString("detail"), MUTED, 11, false);
-            stepDetail.setPadding(dp(12), dp(2), 0, 0);
-            card.addView(stepDetail);
-        }
-
-        JSONArray removed = result.optJSONArray("removed");
-        if (removed != null && removed.length() > 0) {
-            TextView removedTitle = line("Removed from the file", TEXT, 12, true);
-            removedTitle.setPadding(0, dp(10), 0, 0);
-            card.addView(removedTitle);
-            for (int i = 0; i < removed.length(); i++) {
-                TextView item = line("– " + removed.optString(i), MUTED, 11, false);
-                item.setPadding(dp(12), dp(2), 0, 0);
-                card.addView(item);
-            }
-        }
-
-        JSONObject before = result.optJSONObject("before");
-        JSONObject after = result.optJSONObject("after");
-        if (before != null && after != null) {
-            TextView comparison = line("Before: AI-generated " + before.optInt("generated_pct")
-                    + "% — " + before.optString("verdict"), MUTED, 11, false);
-            comparison.setPadding(0, dp(10), 0, 0);
-            card.addView(comparison);
-            TextView comparisonAfter = line("After: AI-generated " + after.optInt("generated_pct")
-                    + "% — " + after.optString("verdict"), MUTED, 11, false);
-            card.addView(comparisonAfter);
-        }
-
-        if (result.optBoolean("pixels_changed")) {
-            TextView warn = line("Pixels changed", WARN, 12, true);
-            warn.setPadding(0, dp(10), 0, 0);
-            card.addView(warn);
-        }
-
-        TextView note = line(result.optString("note"), MUTED, 11, false);
-        note.setPadding(0, dp(8), 0, 0);
-        card.addView(note);
-
-        TextView output = line("New file: " + result.optString("output_name"), TEXT, 11, false);
-        output.setPadding(0, dp(8), 0, 0);
-        card.addView(output);
-        TextView outputPath = line(result.optString("output"), MUTED, 10, false);
-        outputPath.setTextIsSelectable(true);
-        card.addView(outputPath);
-
-        addRecentRuns(card);
-        sanitizeResult.addView(card);
-    }
-
-    private LinearLayout numberBlock(String label, int percent, int color) {
-        LinearLayout block = new LinearLayout(this);
-        block.setOrientation(LinearLayout.VERTICAL);
-        block.addView(line(label, MUTED, 11, false));
-        block.addView(line(percent + "%", color, 34, true));
-        return block;
-    }
-
-    private LinearLayout.LayoutParams weight() {
-        return new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        parent.addView(card);
     }
 }

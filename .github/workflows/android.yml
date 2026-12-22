@@ -144,6 +144,8 @@ jobs:
 
       - name: Start the emulator, install, and produce a report
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          TF_KEYSTORE_PASSWORD: ${{ secrets.TF_KEYSTORE_PASSWORD }}
         with:
           api-level: 30
           target: google_apis
@@ -179,7 +181,7 @@ jobs:
       - name: Say why there was no report
         if: always()
         run: |
-          if ! grep -q REPORT_END device-report.txt 2>/dev/null; then
+          if [ ! -s device-report.txt ]; then
             {
               echo "## No report from the emulator"
               echo ""
@@ -241,7 +243,7 @@ jobs:
       - name: Put the device report in the run summary
         if: always()
         run: |
-          if [ -f device-report.txt ] && grep -q REPORT_END device-report.txt; then
+          if [ -s device-report.txt ]; then
             {
               echo "## Report produced on the emulator"
               echo ""
@@ -258,12 +260,16 @@ jobs:
       - name: Publish the device screenshot to the repository
         if: always()
         run: |
-          if [ -s install-new.txt ]; then
+          if [ -f device-pass-ok.txt ]; then
             mkdir -p ci
             cp install-old.txt ci/install-old.txt 2>/dev/null || true
             cp install-new.txt ci/install-new.txt 2>/dev/null || true
             cp version-old.txt ci/version-old.txt 2>/dev/null || true
             cp version-new.txt ci/version-new.txt 2>/dev/null || true
+            cp uninstall-new.txt ci/uninstall-new.txt 2>/dev/null || true
+            cp update-install.txt ci/update-install.txt 2>/dev/null || true
+            cp update-version.txt ci/update-version.txt 2>/dev/null || true
+            cp launch.txt ci/launch.txt 2>/dev/null || true
             cp analyze.png ci/analyze.png 2>/dev/null || true
             cp analyze-layers.png ci/analyze-layers.png 2>/dev/null || true
             cp sanitize-tab.png ci/sanitize-tab.png 2>/dev/null || true
@@ -280,7 +286,7 @@ jobs:
             git commit -m "ci: device screenshot and report from ${GITHUB_SHA::7}" || true
             git push origin HEAD:main
           else
-            echo "no install-new.txt: the device pass produced no proof"
+            echo "no device-pass-ok.txt: the device pass did not complete"
             exit 1
           fi
 

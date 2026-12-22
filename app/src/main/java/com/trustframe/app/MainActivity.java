@@ -214,6 +214,8 @@ public class MainActivity extends Activity {
         frame.addView(drawer, drawerParams);
 
         setContentView(frame);
+        getWindow().getDecorView().setLayoutDirection(
+                rtl ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
         selectTab("analyze");
     }
 
@@ -273,11 +275,6 @@ public class MainActivity extends Activity {
                 Ui.CAPTION, Ui.MUTED, false);
         drawerEngineLine.setGravity(Gravity.START);
         band.addView(drawerEngineLine);
-        TextView bandNote = uiKit.text("No account. Nothing leaves the phone.",
-                Ui.CAPTION, Ui.MUTED, false);
-        bandNote.setGravity(Gravity.START);
-        bandNote.setPadding(0, uiKit.dp(2), 0, 0);
-        band.addView(bandNote);
         panel.addView(band);
         panel.addView(uiKit.divider());
 
@@ -306,7 +303,10 @@ public class MainActivity extends Activity {
                 tab.equals(activeTab));
         text.setGravity(Gravity.START);
         text.setPaddingRelative(uiKit.dp(Ui.S3), 0, 0, 0);
-        row.addView(text, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        row.addView(text, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        View slack = new View(this);
+        row.addView(slack, new LinearLayout.LayoutParams(0, 1, 1f));
 
         View accent = new View(this);
         accent.setBackgroundColor(Ui.NAVY);

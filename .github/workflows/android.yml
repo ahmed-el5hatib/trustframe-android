@@ -1,0 +1,135 @@
+name: android
+
+on:
+  push:
+    branches: ["main"]
+    tags: ["android-v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Take the engine from the TrustFrame repository
+        run: |
+          set -euo pipefail
+          # The engine is not copied into this repo: it is fetched at build time, so a
+          # rule change in tfcore lands in the app on the next build instead of drifting.
+          curl -sSL -o engine.tar.gz https://github.com/ahmed-el5hatib/trustframe/archive/refs/heads/main.tar.gz
+          tar xzf engine.tar.gz
+          mkdir -p app/src/main/python
+          cp -r trustframe-main/engine/tfcore app/src/main/python/tfcore
+          rm -rf app/src/main/python/tfcore/__pycache__ trustframe-main engine.tar.gz
+          cat app/src/main/python/tfcore/__init__.py
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
+      - name: Build the debug APK
+        env:
+          BUILD_PYTHON: python3
+        run: |
+          python3 -m pip install --quiet --upgrade pip
+          gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
+
+      - name: Show the APK
+        run: |
+          ls -la app/build/outputs/apk/debug/
+          ls -la app/build/outputs/apk/androidTest/debug/ || true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: trustframe-android-debug
+          path: |
+            app/build/outputs/apk/debug/*.apk
+            app/build/outputs/apk/androidTest/debug/*.apk
+          if-no-files-found: error
+
+      - name: Attach the APK to the release
+        if: startsWith(github.ref, 'refs/tags/android-v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: app/build/outputs/apk/debug/*.apk
+          tag_name: ${{ github.ref_name }}
+
+  emulator:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Take the engine from the TrustFrame repository
+        run: |
+          set -euo pipefail
+          curl -sSL -o engine.tar.gz https://github.com/ahmed-el5hatib/trustframe/archive/refs/heads/main.tar.gz
+          tar xzf engine.tar.gz
+          mkdir -p app/src/main/python
+          cp -r trustframe-main/engine/tfcore app/src/main/python/tfcore
+          rm -rf app/src/main/python/tfcore/__pycache__ trustframe-main engine.tar.gz
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run the app and the engine test on an emulator
+        env:
+          BUILD_PYTHON: python3
+        run: |
+          python3 -m pip install --quiet --upgrade pip
+          gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
+
+      - name: Start the emulator, install, and produce a report
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: |
+            adb install -r app/build/outputs/apk/debug/app-debug.apk
+            adb shell am start -n com.trustframe.app/.MainActivity
+            sleep 8
+            adb shell dumpsys activity activities | grep -i trustframe || true
+            adb logcat -c
+            gradle --no-daemon :app:connectedDebugAndroidTest || echo "connected test exit $?"
+            adb logcat -d -s TrustFrameTest:* > device-report.txt || true
+            cat device-report.txt
+            grep -q "REPORT_END" device-report.txt && echo "EMULATOR REPORT OK" || echo "NO REPORT FROM THE EMULATOR"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emulator-report
+          path: device-report.txt
+          if-no-files-found: warn

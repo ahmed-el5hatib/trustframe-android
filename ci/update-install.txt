@@ -29,10 +29,10 @@ Caught exception: Already watching path: /home/runner/work/trustframe-android/tr
 > Task :app:compileDebugShaders NO-SOURCE
 > Task :app:generateDebugAssets UP-TO-DATE
 > Task :app:generateDebugPythonMiscAssets UP-TO-DATE
-> Task :app:processDebugManifestForPackage
 > Task :app:generateDebugPythonRequirementsAssets UP-TO-DATE
 > Task :app:generateDebugPythonSourceAssets UP-TO-DATE
 > Task :app:generateDebugPythonBuildAssets UP-TO-DATE
+> Task :app:processDebugManifestForPackage
 > Task :app:mergeDebugAssets UP-TO-DATE
 > Task :app:compressDebugAssets UP-TO-DATE
 > Task :app:desugarDebugFileDependencies UP-TO-DATE
@@ -57,7 +57,7 @@ Caught exception: Already watching path: /home/runner/work/trustframe-android/tr
 > Task :app:packageDebug
 > Task :app:createDebugApkListingFileRedirect
 > Task :app:assembleDebug
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__reactivecircus_android-emulator-runner-1797974076080.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__reactivecircus_android-emulator-runner-1797974928583.json
 
 Deprecated Gradle features were used in this build, making it incompatible with Gradle 9.0.
 

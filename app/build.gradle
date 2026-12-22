@@ -11,8 +11,8 @@ android {
         applicationId "com.trustframe.app"
         minSdk 24
         targetSdk 34
-        versionCode 3
-        versionName "0.1.2"
+        versionCode 4
+        versionName "0.1.3"
         // Without this AGP falls back to the old InstrumentationTestRunner, which
         // cannot run JUnit4/AndroidJUnit4 classes: the device then reports "0 tests".
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"

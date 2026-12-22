@@ -1,82 +1,82 @@
 --------- beginning of main
 --------- beginning of system
 --------- beginning of kernel
-12-22 14:41:16.535  5964  5984 I TrustFrameTest: REPORT_START
-12-22 14:41:16.535  5964  5984 I TrustFrameTest: TrustFrame 1.4.2
-12-22 14:41:16.535  5964  5984 I TrustFrameTest: sample-photo.jpg  1600x1065  JPEG
-12-22 14:41:16.535  5964  5984 I TrustFrameTest: 
-12-22 14:41:16.535  5964  5984 I TrustFrameTest: AI-generated 30%  ·  authentic 70%
-12-22 14:41:16.535  5964  5984 I TrustFrameTest: No evidence of generation found
-12-22 14:41:16.535  5964  5984 I TrustFrameTest: Confidence: low
-12-22 14:41:16.535  5964  5984 I TrustFrameTest: Low confidence, based on 1 of 2 layers. The remaining layers found nothing either way.
-12-22 14:41:16.535  5964  5984 I TrustFrameTest: 
-12-22 14:41:16.535  5964  5984 I TrustFrameTest: Evidence decay 60%: About 60% of the evidence is still here: resized after it was made; pixel structure altered.
-12-22 14:41:16.535  5964  5984 I TrustFrameTest: 
-12-22 14:41:16.535  5964  5984 I TrustFrameTest: == Provenance and metadata — 30/100
-12-22 14:41:16.535  5964  5984 I TrustFrameTest:    Camera make and model recorded.
-12-22 14:41:16.535  5964  5984 I TrustFrameTest:    · Camera make and model recorded (-20)
-12-22 14:41:16.535  5964  5984 I TrustFrameTest:      EXIF records a camera body. This is a claim in the file, not proof: EXIF can be written by any tool.
-12-22 14:41:16.535  5964  5984 I TrustFrameTest:    · Edited with a photo application
-12-22 14:41:16.535  5964  5984 I TrustFrameTest:      Metadata names Gimp. Ordinary editing says nothing about how the image was made.
-12-22 14:41:16.535  5964  5984 I TrustFrameTest: 
-12-22 14:41:16.535  5964  5984 I TrustFrameTest: == Compression and file forensics — not scored
-12-22 14:41:16.535  5964  5984 I TrustFrameTest:    No indicators either way.
-12-22 14:41:16.535  5964  5984 I TrustFrameTest:    · Full colour resolution (4:4:4)
-12-22 14:41:16.535  5964  5984 I TrustFrameTest:      No chroma subsampling. Phones and social platforms almost always subsample to 4:2:0, but cameras and desktop editors write 4:4:4 as well, so this is recorded and not counted as an indicator.
-12-22 14:41:16.535  5964  5984 I TrustFrameTest:    · Periodic resampling trace
-12-22 14:41:16.535  5964  5984 I TrustFrameTest:      The second-difference spectrum peaks at 4.1 x the median at normalised frequency 0.64: the image was resized with an interpolator after it was produced.
-12-22 14:41:16.535  5964  5984 I TrustFrameTest: 
-12-22 14:41:16.535  5964  5984 I TrustFrameTest: == Signal inspection — not scored
-12-22 14:41:16.535  5964  5984 I TrustFrameTest:    Measurements reported with a photographic reference range; not scored in this build.
-12-22 14:41:16.535  5964  5984 I TrustFrameTest:    · Measurements reported, not scored
-12-22 14:41:16.535  5964  5984 I TrustFrameTest:      The noise floor, channel noise correlation, spectral slope and upsampling peaks are shown with the range measured on unmodified photographs. This build does not turn them into a generation score: on a 40-image sample they separated generated images from photographs only before recompression, and recompressed photographs scored higher than generated images. Read them as descriptions of the file, not as a verdict.
-12-22 14:41:16.535  5964  5984 I TrustFrameTest:    · 4 measurement(s) outside the photographic reference range
-12-22 14:41:16.535  5964  5984 I TrustFrameTest:      Values outside the interquartile range of the reference sample: noise_std, channel_correlation, high_frequency_ratio, block_cv. Ordinary editing, recompression and content all move these numbers, so this is not evidence of generation on its own.
-12-22 14:41:16.535  5964  5984 I TrustFrameTest: 
-12-22 14:41:16.535  5964  5984 I TrustFrameTest: == CFA and demosaicing — not scored
-12-22 14:41:16.535  5964  5984 I TrustFrameTest:    Periodicity measured; not scored in this build.
-12-22 14:41:16.535  5964  5984 I TrustFrameTest:    · Demosaicing periodicity measured, not scored
-12-22 14:41:16.535  5964  5984 I TrustFrameTest:      A camera sensor samples one colour per pixel and interpolates the rest, which leaves a periodic 2x2 trace. This build measures that trace (peak-to-median energy at the checkerboard frequency) but does not score it: on recompressed files the trace is destroyed, and a high value is not evidence of generation on its own.
-12-22 14:41:16.535  5964  5984 I TrustFrameTest:    · Strong periodic trace at the checkerboard frequency
-12-22 14:41:16.535  5964  5984 I TrustFrameTest:      Peak energy is 36.1x the local median, the shape a Bayer demosaicing leaves behind.
-12-22 14:41:16.535  5964  5984 I TrustFrameTest: 
-12-22 14:41:16.535  5964  5984 I TrustFrameTest: == JPEG ghost (double compression) — not scored
-12-22 14:41:16.535  5964  5984 I TrustFrameTest:    Reports whether a second block grid is present.
-12-22 14:41:16.535  5964  5984 I TrustFrameTest:    · No second generation detected
-12-22 14:41:16.535  5964  5984 I TrustFrameTest:      The recompression curve has no dip, so this file looks like a single save. That does not mean it was not edited before it was saved.
-12-22 14:41:16.535  5964  5984 I TrustFrameTest: 
-12-22 14:41:16.535  5964  5984 I TrustFrameTest: == Frequency spectrum (FFT) — not scored
-12-22 14:41:16.535  5964  5984 I TrustFrameTest:    Radial power spectrum with its slope, plotted.
-12-22 14:41:16.535  5964  5984 I TrustFrameTest:    · Radial spectrum plotted
-12-22 14:41:16.535  5964  5984 I TrustFrameTest:      Power falls off with frequency at a slope of -2.395. Cameras and generators differ here, but so do denoising, sharpening and recompression, so the curve is shown as a description of the file.
-12-22 14:41:16.535  5964  5984 I TrustFrameTest: 
-12-22 14:41:16.535  5964  5984 I TrustFrameTest: == ELA and noise inconsistency — not scored
-12-22 14:41:16.535  5964  5984 I TrustFrameTest:    Error level analysis and a per-block noise map.
-12-22 14:41:16.535  5964  5984 I TrustFrameTest:    · Localised noise inconsistency
-12-22 14:41:16.535  5964  5984 I TrustFrameTest:      Block-to-block noise varies with a coefficient of 2.58. Patches that were pasted, healed or generated separately usually sit outside the rest of the frame; the map next to the image shows where the noise changes.
-12-22 14:41:16.535  5964  5984 I TrustFrameTest: 
-12-22 14:41:16.535  5964  5984 I TrustFrameTest: == PRNU (sensor fingerprint) — not scored
-12-22 14:41:16.535  5964  5984 I TrustFrameTest:    Needs a reference fingerprint from the user's own camera.
-12-22 14:41:16.535  5964  5984 I TrustFrameTest:    · No reference fingerprint registered
-12-22 14:41:16.535  5964  5984 I TrustFrameTest:      Matching a photo to a camera needs that camera's fingerprint: a set of the user's own photos from the same device. This build does not ship one and does not download one. Register a reference folder and the correlation (PCE) will be reported here; until then this layer says nothing about the image.
-12-22 14:41:16.535  5964  5984 I TrustFrameTest: 
-12-22 14:41:16.535  5964  5984 I TrustFrameTest: == Conformal verdict — not scored
-12-22 14:41:16.535  5964  5984 I TrustFrameTest:    Needs a calibration set before it can state an error rate.
-12-22 14:41:16.535  5964  5984 I TrustFrameTest:    · No calibration set available
-12-22 14:41:16.535  5964  5984 I TrustFrameTest:      A conformal verdict is only honest with a calibration set of labelled images: it guarantees coverage against that set and nothing else. None is bundled and none is downloaded. Without one, this layer would be inventing a confidence level, so it reports nothing.
-12-22 14:41:16.535  5964  5984 I TrustFrameTest: 
-12-22 14:41:16.535  5964  5984 I TrustFrameTest: == Learned detector — not scored
-12-22 14:41:16.535  5964  5984 I TrustFrameTest:    Not available in this build.
-12-22 14:41:16.535  5964  5984 I TrustFrameTest:    · No detector model is bundled in this build
-12-22 14:41:16.535  5964  5984 I TrustFrameTest:      v1 ships the three measurable layers only. A learned detector is being evaluated separately: it needs a model that can be shipped inside the app under a licence that allows redistribution, and a measured error rate before it is allowed to print a number. Nothing here is a substitute for it, and nothing here is scored as if it were.
-12-22 14:41:16.535  5964  5984 I TrustFrameTest: 
-12-22 14:41:16.535  5964  5984 I TrustFrameTest: What this report cannot tell you
-12-22 14:41:16.535  5964  5984 I TrustFrameTest:   - No layer can prove an image is authentic. A clean report means no evidence was found, not that none exists.
-12-22 14:41:16.535  5964  5984 I TrustFrameTest:   - Metadata can be edited or stripped by anyone, and a C2PA manifest can be removed by re-saving the file.
-12-22 14:41:16.535  5964  5984 I TrustFrameTest:   - Social platforms recompress and resize uploads, which destroys most pixel-level evidence. The confidence line says when that applies.
-12-22 14:41:16.535  5964  5984 I TrustFrameTest:   - Thresholds in the signal layer were set on a small measured sample of real and generated images, documented in docs/calibration.md. They are indicators, not probabilities.
-12-22 14:41:16.535  5964  5984 I TrustFrameTest:   - No detector model is bundled in this build, so nothing here is a learned classifier's opinion.
-12-22 14:41:16.535  5964  5984 I TrustFrameTest: 
-12-22 14:41:16.535  5964  5984 I TrustFrameTest: SHA-256 6b23601e3cec0734159e716e25b01aa3692f50b61b0b21a0da3a5cb8a841129b
-12-22 14:41:16.535  5964  5984 I TrustFrameTest: Analysis ran on this device. Nothing was uploaded.
-12-22 14:41:16.535  5964  5984 I TrustFrameTest: REPORT_END took_ms=2980 bytes=5715
+12-22 14:49:46.193  6001  6021 I TrustFrameTest: REPORT_START
+12-22 14:49:46.193  6001  6021 I TrustFrameTest: TrustFrame 1.4.2
+12-22 14:49:46.193  6001  6021 I TrustFrameTest: sample-photo.jpg  1600x1065  JPEG
+12-22 14:49:46.193  6001  6021 I TrustFrameTest: 
+12-22 14:49:46.193  6001  6021 I TrustFrameTest: AI-generated 30%  ·  authentic 70%
+12-22 14:49:46.193  6001  6021 I TrustFrameTest: No evidence of generation found
+12-22 14:49:46.193  6001  6021 I TrustFrameTest: Confidence: low
+12-22 14:49:46.193  6001  6021 I TrustFrameTest: Low confidence, based on 1 of 2 layers. The remaining layers found nothing either way.
+12-22 14:49:46.193  6001  6021 I TrustFrameTest: 
+12-22 14:49:46.193  6001  6021 I TrustFrameTest: Evidence decay 60%: About 60% of the evidence is still here: resized after it was made; pixel structure altered.
+12-22 14:49:46.193  6001  6021 I TrustFrameTest: 
+12-22 14:49:46.193  6001  6021 I TrustFrameTest: == Provenance and metadata — 30/100
+12-22 14:49:46.193  6001  6021 I TrustFrameTest:    Camera make and model recorded.
+12-22 14:49:46.193  6001  6021 I TrustFrameTest:    · Camera make and model recorded (-20)
+12-22 14:49:46.193  6001  6021 I TrustFrameTest:      EXIF records a camera body. This is a claim in the file, not proof: EXIF can be written by any tool.
+12-22 14:49:46.193  6001  6021 I TrustFrameTest:    · Edited with a photo application
+12-22 14:49:46.193  6001  6021 I TrustFrameTest:      Metadata names Gimp. Ordinary editing says nothing about how the image was made.
+12-22 14:49:46.193  6001  6021 I TrustFrameTest: 
+12-22 14:49:46.193  6001  6021 I TrustFrameTest: == Compression and file forensics — not scored
+12-22 14:49:46.193  6001  6021 I TrustFrameTest:    No indicators either way.
+12-22 14:49:46.193  6001  6021 I TrustFrameTest:    · Full colour resolution (4:4:4)
+12-22 14:49:46.193  6001  6021 I TrustFrameTest:      No chroma subsampling. Phones and social platforms almost always subsample to 4:2:0, but cameras and desktop editors write 4:4:4 as well, so this is recorded and not counted as an indicator.
+12-22 14:49:46.193  6001  6021 I TrustFrameTest:    · Periodic resampling trace
+12-22 14:49:46.193  6001  6021 I TrustFrameTest:      The second-difference spectrum peaks at 4.1 x the median at normalised frequency 0.64: the image was resized with an interpolator after it was produced.
+12-22 14:49:46.193  6001  6021 I TrustFrameTest: 
+12-22 14:49:46.193  6001  6021 I TrustFrameTest: == Signal inspection — not scored
+12-22 14:49:46.193  6001  6021 I TrustFrameTest:    Measurements reported with a photographic reference range; not scored in this build.
+12-22 14:49:46.193  6001  6021 I TrustFrameTest:    · Measurements reported, not scored
+12-22 14:49:46.193  6001  6021 I TrustFrameTest:      The noise floor, channel noise correlation, spectral slope and upsampling peaks are shown with the range measured on unmodified photographs. This build does not turn them into a generation score: on a 40-image sample they separated generated images from photographs only before recompression, and recompressed photographs scored higher than generated images. Read them as descriptions of the file, not as a verdict.
+12-22 14:49:46.193  6001  6021 I TrustFrameTest:    · 4 measurement(s) outside the photographic reference range
+12-22 14:49:46.193  6001  6021 I TrustFrameTest:      Values outside the interquartile range of the reference sample: noise_std, channel_correlation, high_frequency_ratio, block_cv. Ordinary editing, recompression and content all move these numbers, so this is not evidence of generation on its own.
+12-22 14:49:46.193  6001  6021 I TrustFrameTest: 
+12-22 14:49:46.193  6001  6021 I TrustFrameTest: == CFA and demosaicing — not scored
+12-22 14:49:46.193  6001  6021 I TrustFrameTest:    Periodicity measured; not scored in this build.
+12-22 14:49:46.193  6001  6021 I TrustFrameTest:    · Demosaicing periodicity measured, not scored
+12-22 14:49:46.193  6001  6021 I TrustFrameTest:      A camera sensor samples one colour per pixel and interpolates the rest, which leaves a periodic 2x2 trace. This build measures that trace (peak-to-median energy at the checkerboard frequency) but does not score it: on recompressed files the trace is destroyed, and a high value is not evidence of generation on its own.
+12-22 14:49:46.193  6001  6021 I TrustFrameTest:    · Strong periodic trace at the checkerboard frequency
+12-22 14:49:46.193  6001  6021 I TrustFrameTest:      Peak energy is 36.1x the local median, the shape a Bayer demosaicing leaves behind.
+12-22 14:49:46.193  6001  6021 I TrustFrameTest: 
+12-22 14:49:46.193  6001  6021 I TrustFrameTest: == JPEG ghost (double compression) — not scored
+12-22 14:49:46.193  6001  6021 I TrustFrameTest:    Reports whether a second block grid is present.
+12-22 14:49:46.193  6001  6021 I TrustFrameTest:    · No second generation detected
+12-22 14:49:46.193  6001  6021 I TrustFrameTest:      The recompression curve has no dip, so this file looks like a single save. That does not mean it was not edited before it was saved.
+12-22 14:49:46.193  6001  6021 I TrustFrameTest: 
+12-22 14:49:46.193  6001  6021 I TrustFrameTest: == Frequency spectrum (FFT) — not scored
+12-22 14:49:46.193  6001  6021 I TrustFrameTest:    Radial power spectrum with its slope, plotted.
+12-22 14:49:46.193  6001  6021 I TrustFrameTest:    · Radial spectrum plotted
+12-22 14:49:46.193  6001  6021 I TrustFrameTest:      Power falls off with frequency at a slope of -2.395. Cameras and generators differ here, but so do denoising, sharpening and recompression, so the curve is shown as a description of the file.
+12-22 14:49:46.193  6001  6021 I TrustFrameTest: 
+12-22 14:49:46.193  6001  6021 I TrustFrameTest: == ELA and noise inconsistency — not scored
+12-22 14:49:46.193  6001  6021 I TrustFrameTest:    Error level analysis and a per-block noise map.
+12-22 14:49:46.193  6001  6021 I TrustFrameTest:    · Localised noise inconsistency
+12-22 14:49:46.193  6001  6021 I TrustFrameTest:      Block-to-block noise varies with a coefficient of 2.58. Patches that were pasted, healed or generated separately usually sit outside the rest of the frame; the map next to the image shows where the noise changes.
+12-22 14:49:46.193  6001  6021 I TrustFrameTest: 
+12-22 14:49:46.193  6001  6021 I TrustFrameTest: == PRNU (sensor fingerprint) — not scored
+12-22 14:49:46.193  6001  6021 I TrustFrameTest:    Needs a reference fingerprint from the user's own camera.
+12-22 14:49:46.193  6001  6021 I TrustFrameTest:    · No reference fingerprint registered
+12-22 14:49:46.193  6001  6021 I TrustFrameTest:      Matching a photo to a camera needs that camera's fingerprint: a set of the user's own photos from the same device. This build does not ship one and does not download one. Register a reference folder and the correlation (PCE) will be reported here; until then this layer says nothing about the image.
+12-22 14:49:46.193  6001  6021 I TrustFrameTest: 
+12-22 14:49:46.193  6001  6021 I TrustFrameTest: == Conformal verdict — not scored
+12-22 14:49:46.193  6001  6021 I TrustFrameTest:    Needs a calibration set before it can state an error rate.
+12-22 14:49:46.193  6001  6021 I TrustFrameTest:    · No calibration set available
+12-22 14:49:46.193  6001  6021 I TrustFrameTest:      A conformal verdict is only honest with a calibration set of labelled images: it guarantees coverage against that set and nothing else. None is bundled and none is downloaded. Without one, this layer would be inventing a confidence level, so it reports nothing.
+12-22 14:49:46.193  6001  6021 I TrustFrameTest: 
+12-22 14:49:46.194  6001  6021 I TrustFrameTest: == Learned detector — not scored
+12-22 14:49:46.194  6001  6021 I TrustFrameTest:    Not available in this build.
+12-22 14:49:46.194  6001  6021 I TrustFrameTest:    · No detector model is bundled in this build
+12-22 14:49:46.194  6001  6021 I TrustFrameTest:      v1 ships the three measurable layers only. A learned detector is being evaluated separately: it needs a model that can be shipped inside the app under a licence that allows redistribution, and a measured error rate before it is allowed to print a number. Nothing here is a substitute for it, and nothing here is scored as if it were.
+12-22 14:49:46.194  6001  6021 I TrustFrameTest: 
+12-22 14:49:46.194  6001  6021 I TrustFrameTest: What this report cannot tell you
+12-22 14:49:46.194  6001  6021 I TrustFrameTest:   - No layer can prove an image is authentic. A clean report means no evidence was found, not that none exists.
+12-22 14:49:46.194  6001  6021 I TrustFrameTest:   - Metadata can be edited or stripped by anyone, and a C2PA manifest can be removed by re-saving the file.
+12-22 14:49:46.194  6001  6021 I TrustFrameTest:   - Social platforms recompress and resize uploads, which destroys most pixel-level evidence. The confidence line says when that applies.
+12-22 14:49:46.194  6001  6021 I TrustFrameTest:   - Thresholds in the signal layer were set on a small measured sample of real and generated images, documented in docs/calibration.md. They are indicators, not probabilities.
+12-22 14:49:46.194  6001  6021 I TrustFrameTest:   - No detector model is bundled in this build, so nothing here is a learned classifier's opinion.
+12-22 14:49:46.194  6001  6021 I TrustFrameTest: 
+12-22 14:49:46.194  6001  6021 I TrustFrameTest: SHA-256 6b23601e3cec0734159e716e25b01aa3692f50b61b0b21a0da3a5cb8a841129b
+12-22 14:49:46.194  6001  6021 I TrustFrameTest: Analysis ran on this device. Nothing was uploaded.
+12-22 14:49:46.194  6001  6021 I TrustFrameTest: REPORT_END took_ms=3111 bytes=5715

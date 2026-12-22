@@ -40,12 +40,31 @@ jobs:
         with:
           gradle-version: "8.7"
 
+      - name: Write the signing key
+        env:
+          TF_KEYSTORE_B64: ${{ secrets.TF_KEYSTORE_B64 }}
+        run: |
+          set -euo pipefail
+          if [ -z "${TF_KEYSTORE_B64:-}" ]; then
+            echo "TF_KEYSTORE_B64 is missing; refusing to build an APK with a random key."
+            exit 1
+          fi
+          printf '%s' "$TF_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/trustframe.jks"
+          test -s "$RUNNER_TEMP/trustframe.jks"
+          echo "TF_KEYSTORE_PATH=$RUNNER_TEMP/trustframe.jks" >> "$GITHUB_ENV"
+
       - name: Build the debug APK
         env:
           BUILD_PYTHON: python3
+          TF_KEYSTORE_PASSWORD: ${{ secrets.TF_KEYSTORE_PASSWORD }}
         run: |
           python3 -m pip install --quiet --upgrade pip
           gradle --no-daemon --stacktrace :app:assembleDebug :app:assembleDebugAndroidTest
+
+      - name: Show the signing certificate
+        run: |
+          APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | tail -1)
+          "$APKSIGNER" verify --print-certs app/build/outputs/apk/debug/app-debug.apk | head -6
 
       - name: Show the APK
         run: |
@@ -100,9 +119,25 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
+      - name: Write the signing key
+        env:
+          TF_KEYSTORE_B64: ${{ secrets.TF_KEYSTORE_B64 }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$TF_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/trustframe.jks"
+          echo "TF_KEYSTORE_PATH=$RUNNER_TEMP/trustframe.jks" >> "$GITHUB_ENV"
+
+      - name: Fetch the previous release APK
+        run: |
+          set -euo pipefail
+          curl -sSL -o previous.apk \
+            https://github.com/ahmed-el5hatib/trustframe-android/releases/download/android-v0.1.5/app-debug.apk
+          ls -l previous.apk
+
       - name: Run the app and the engine test on an emulator
         env:
           BUILD_PYTHON: python3
+          TF_KEYSTORE_PASSWORD: ${{ secrets.TF_KEYSTORE_PASSWORD }}
         run: |
           python3 -m pip install --quiet --upgrade pip
           gradle --no-daemon --stacktrace :app:assembleDebug :app:assembleDebugAndroidTest
@@ -116,7 +151,14 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -skin 1080x2400
           script: |
-            adb install -r app/build/outputs/apk/debug/app-debug.apk || true
+            adb install -r previous.apk > install-old.txt 2>&1 || true
+            cat install-old.txt
+            adb shell dumpsys package com.trustframe.app | grep -E "versionName|versionCode" > version-old.txt || true
+            cat version-old.txt
+            adb install -r app/build/outputs/apk/debug/app-debug.apk > install-new.txt 2>&1 || true
+            cat install-new.txt
+            adb shell dumpsys package com.trustframe.app | grep -E "versionName|versionCode" > version-new.txt || true
+            cat version-new.txt
             adb shell getprop ro.product.model > device-model.txt || true
             adb shell getprop ro.build.version.release >> device-model.txt || true
             adb shell getprop ro.build.version.sdk >> device-model.txt || true
@@ -153,6 +195,30 @@ jobs:
             adb logcat -d > full-logcat.txt || true
             adb logcat -d -s TrustFrameTest:* > device-report.txt || true
             ls -la *.png
+
+      - name: Show the upgrade-in-place result
+        if: always()
+        run: |
+          {
+            echo "## Install over the previous build"
+            echo ""
+            echo "Install of 0.1.5 (previous release):"
+            echo "```"
+            cat install-old.txt 2>/dev/null || echo "(missing)"
+            echo "```"
+            echo "Version on the device after 0.1.5:"
+            echo "```"
+            cat version-old.txt 2>/dev/null || echo "(missing)"
+            echo "```"
+            echo "Install of the new build over it, no uninstall:"
+            echo "```"
+            cat install-new.txt 2>/dev/null || echo "(missing)"
+            echo "```"
+            echo "Version on the device after the update:"
+            echo "```"
+            cat version-new.txt 2>/dev/null || echo "(missing)"
+            echo "```"
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Say why there was no report
         if: always()
@@ -259,6 +325,10 @@ jobs:
           name: emulator-report
           path: |
             device-report.txt
+            install-old.txt
+            install-new.txt
+            version-old.txt
+            version-new.txt
             full-logcat.txt
             connected-test.txt
             analyze.png

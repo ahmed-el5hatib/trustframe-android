@@ -125,22 +125,22 @@ jobs:
             gradle --no-daemon :app:connectedDebugAndroidTest || echo "connected test exit $?"
             adb logcat -d -s TrustFrameTest:* > device-report.txt || true
             cat device-report.txt
-            if grep -q "REPORT_END" device-report.txt; then
-              echo "EMULATOR REPORT OK"
-              {
-                echo "## Report produced on the emulator"
-                echo ""
-                echo "Device: $(adb shell getprop ro.product.model) / Android $(adb shell getprop ro.build.version.release)"
-                echo ""
-                echo '```'
-                sed -n 's/.*TrustFrameTest: //p' device-report.txt | grep -v "REPORT_START\|REPORT_END"
-                echo '```'
-              } >> "$GITHUB_STEP_SUMMARY"
-            else
-              echo "NO REPORT FROM THE EMULATOR"
-              echo "## No report from the emulator" >> "$GITHUB_STEP_SUMMARY"
-              exit 1
-            fi
+            grep -q REPORT_END device-report.txt || { echo "NO REPORT FROM THE EMULATOR"; exit 1; }
+
+      - name: Put the device report in the run summary
+        if: always()
+        run: |
+          if [ -f device-report.txt ] && grep -q REPORT_END device-report.txt; then
+            {
+              echo "## Report produced on the emulator"
+              echo ""
+              echo "Device: $(adb shell getprop ro.product.model 2>/dev/null) / Android $(adb shell getprop ro.build.version.release 2>/dev/null)"
+              echo ""
+              echo '```'
+              sed -n 's/.*TrustFrameTest: //p' device-report.txt | grep -v "REPORT_START\|REPORT_END"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - uses: actions/upload-artifact@v4
         if: always()

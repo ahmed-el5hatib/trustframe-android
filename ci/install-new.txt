@@ -1,4 +1,4 @@
-=== install the new build over it, no uninstall ===
+=== the new build over 0.1.5 without uninstalling (expected to fail: 0.1.5 was signed by a throwaway key) ===
 Performing Streamed Install
-adb: failed to install app/build/outputs/apk/debug/app-debug.apk: Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE: Package com.trustframe.app signatures do not match previously installed version; ignoring!]
+adb: failed to install /tmp/tf-016.apk: Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE: Package com.trustframe.app signatures do not match previously installed version; ignoring!]
 

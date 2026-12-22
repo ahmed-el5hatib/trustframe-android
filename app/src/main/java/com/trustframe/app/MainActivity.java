@@ -11,9 +11,11 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 import android.view.Gravity;
+import android.view.animation.AnimationUtils;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -48,6 +50,8 @@ public class MainActivity extends Activity {
 
     private static final String TAG = "TrustFrame";
     private static final int PICK_IMAGE = 42;
+    private static final int PICK_IMAGES = 43;
+    private static final int SAVE_COPY = 44;
 
     private static final int BG = Color.parseColor("#0F1115");
     private static final int CARD = Color.parseColor("#171A21");
@@ -65,6 +69,17 @@ public class MainActivity extends Activity {
     private TextView status;
     private LinearLayout body;
     private LinearLayout sanitizeResult;
+    private LinearLayout analyzeScreen;
+    private LinearLayout sanitizeScreen;
+    private LinearLayout batchResults;
+    private TextView sanitizeFilesLabel;
+    private View scrim;
+    private LinearLayout drawer;
+    private Button[] modeButtons;
+    private final String[] modeIds = {"strip_metadata", "reencode", "roundtrip", "reset"};
+    private String selectedMode = "strip_metadata";
+    private final List<File> sanitizeInputs = new ArrayList<>();
+    private File pendingSave;
     private String pendingSanitize;
     private File currentFile;
     private float density;
@@ -95,6 +110,9 @@ public class MainActivity extends Activity {
         if (autoSanitize != null && autoSanitize.length() > 0) {
             pendingSanitize = autoSanitize;
         }
+        if (getIntent() != null && getIntent().getBooleanExtra("auto_drawer", false)) {
+            ui.postDelayed(this::openDrawer, 600);
+        }
         if (getIntent() != null && getIntent().getBooleanExtra("auto_sample", false)) {
             analyzeSample();
         }
@@ -103,28 +121,59 @@ public class MainActivity extends Activity {
     // ---------------------------------------------------------------- layout
 
     private void buildUi() {
+        FrameLayout frame = new FrameLayout(this);
+        frame.setBackgroundColor(BG);
+
         ScrollView scroll = new ScrollView(this);
         scroll.setBackgroundColor(BG);
         scroll.setFillViewport(true);
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(18), dp(22), dp(18), dp(28));
+        root.setPadding(dp(18), dp(16), dp(18), dp(28));
         scroll.addView(root);
+
+        LinearLayout topRow = new LinearLayout(this);
+        topRow.setOrientation(LinearLayout.HORIZONTAL);
+        topRow.setGravity(Gravity.CENTER_VERTICAL);
+
+        Button menuButton = new Button(this);
+        menuButton.setText("MENU");
+        menuButton.setTextSize(11);
+        menuButton.setAllCaps(true);
+        menuButton.setPadding(0, 0, 0, 0);
+        menuButton.setIncludeFontPadding(false);
+        menuButton.setTextColor(TEXT);
+        menuButton.setBackground(outline());
+        menuButton.setOnClickListener(v -> openDrawer());
+        LinearLayout.LayoutParams menuParams = new LinearLayout.LayoutParams(dp(84), dp(38));
+        menuParams.setMargins(0, 0, dp(12), 0);
+        topRow.addView(menuButton, menuParams);
 
         TextView title = new TextView(this);
         title.setText("TrustFrame");
         title.setTextColor(TEXT);
-        title.setTextSize(26);
+        title.setTextSize(25);
         title.setTypeface(Typeface.DEFAULT_BOLD);
-        root.addView(title);
+        topRow.addView(title);
+        root.addView(topRow);
 
         TextView subtitle = new TextView(this);
         subtitle.setText("Image evidence report. Everything runs on this device: no account, no upload.");
         subtitle.setTextColor(MUTED);
         subtitle.setTextSize(13);
-        subtitle.setPadding(0, dp(4), 0, dp(16));
+        subtitle.setPadding(0, dp(6), 0, dp(12));
         root.addView(subtitle);
+
+        status = new TextView(this);
+        status.setTextColor(MUTED);
+        status.setTextSize(12);
+        status.setPadding(0, dp(10), 0, dp(4));
+        status.setText("Starting the engine…");
+        root.addView(status);
+
+        analyzeScreen = new LinearLayout(this);
+        analyzeScreen.setOrientation(LinearLayout.VERTICAL);
 
         LinearLayout buttons = new LinearLayout(this);
         buttons.setOrientation(LinearLayout.HORIZONTAL);
@@ -157,22 +206,196 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams sampleParams = new LinearLayout.LayoutParams(0, dp(46), 1f);
         sampleParams.setMargins(dp(10), 0, 0, 0);
         buttons.addView(sample, sampleParams);
-
-        root.addView(buttons);
-
-        status = new TextView(this);
-        status.setTextColor(MUTED);
-        status.setTextSize(12);
-        status.setPadding(0, dp(12), 0, dp(4));
-        status.setText("Starting the engine…");
-        root.addView(status);
+        analyzeScreen.addView(buttons);
 
         body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
         body.setPadding(0, dp(8), 0, 0);
-        root.addView(body);
+        analyzeScreen.addView(body);
+        root.addView(analyzeScreen);
 
-        setContentView(scroll);
+        sanitizeScreen = buildSanitizeScreen();
+        sanitizeScreen.setVisibility(View.GONE);
+        root.addView(sanitizeScreen);
+
+        frame.addView(scroll, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        scrim = new View(this);
+        scrim.setBackgroundColor(Color.parseColor("#99000000"));
+        scrim.setVisibility(View.GONE);
+        scrim.setOnClickListener(v -> closeDrawer());
+        frame.addView(scrim, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        drawer = buildDrawer();
+        drawer.setTranslationX(-dp(290));
+        frame.addView(drawer, new FrameLayout.LayoutParams(dp(290),
+                ViewGroup.LayoutParams.MATCH_PARENT));
+
+        setContentView(frame);
+    }
+
+    private LinearLayout buildDrawer() {
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setBackgroundColor(CARD);
+        panel.setPadding(dp(18), dp(26), dp(18), dp(18));
+
+        TextView heading = line("TrustFrame", TEXT, 20, true);
+        panel.addView(heading);
+        TextView sub = line("Two things this app does", MUTED, 12, false);
+        sub.setPadding(0, dp(4), 0, dp(18));
+        panel.addView(sub);
+
+        panel.addView(drawerItem("Analyze an image",
+                "The full evidence report for one file.", "analyze"));
+        panel.addView(drawerItem("Sanitize images",
+                "Strip, re-encode, roundtrip or reset, one file or many.", "sanitize"));
+
+        TextView footer = line("Everything runs on this device.", MUTED, 11, false);
+        footer.setPadding(0, dp(24), 0, 0);
+        panel.addView(footer);
+        return panel;
+    }
+
+    private LinearLayout drawerItem(String title, String detail, String tab) {
+        LinearLayout item = new LinearLayout(this);
+        item.setOrientation(LinearLayout.VERTICAL);
+        item.setPadding(dp(12), dp(12), dp(12), dp(12));
+        GradientDrawable shape = new GradientDrawable();
+        shape.setColor(Color.parseColor("#1E222B"));
+        shape.setCornerRadius(dp(12));
+        item.setBackground(shape);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        params.setMargins(0, 0, 0, dp(10));
+        item.setLayoutParams(params);
+
+        item.addView(line(title, TEXT, 15, true));
+        TextView detailView = line(detail, MUTED, 11, false);
+        detailView.setPadding(0, dp(3), 0, 0);
+        item.addView(detailView);
+        item.setOnClickListener(v -> selectTab(tab));
+        return item;
+    }
+
+    private void openDrawer() {
+        scrim.setVisibility(View.VISIBLE);
+        drawer.animate().translationX(0).setDuration(180).start();
+    }
+
+    private void closeDrawer() {
+        drawer.animate().translationX(-dp(290)).setDuration(160).start();
+        scrim.setVisibility(View.GONE);
+    }
+
+    private void selectTab(String tab) {
+        boolean analyze = !"sanitize".equals(tab);
+        analyzeScreen.setVisibility(analyze ? View.VISIBLE : View.GONE);
+        sanitizeScreen.setVisibility(analyze ? View.GONE : View.VISIBLE);
+        closeDrawer();
+    }
+
+    private LinearLayout buildSanitizeScreen() {
+        LinearLayout screen = new LinearLayout(this);
+        screen.setOrientation(LinearLayout.VERTICAL);
+        screen.setPadding(0, dp(8), 0, 0);
+
+        screen.addView(line("Sanitize", TEXT, 21, true));
+        TextView explain = line("Pick one or several images, choose what to do, then run it. "
+                + "Every file gets its own result and its own saved copy.", MUTED, 12, false);
+        explain.setPadding(0, dp(4), 0, dp(12));
+        screen.addView(explain);
+
+        Button pick = new Button(this);
+        pick.setText("PICK IMAGES");
+        pick.setTextSize(12);
+        pick.setAllCaps(true);
+        pick.setPadding(0, 0, 0, 0);
+        pick.setIncludeFontPadding(false);
+        pick.setTextColor(TEXT);
+        pick.setBackground(outline());
+        pick.setOnClickListener(v -> pickImages());
+        screen.addView(pick, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(44)));
+
+        sanitizeFilesLabel = line("No images chosen yet.", MUTED, 11, false);
+        sanitizeFilesLabel.setPadding(0, dp(8), 0, dp(14));
+        screen.addView(sanitizeFilesLabel);
+
+        TextView modeTitle = line("Mode", TEXT, 13, true);
+        screen.addView(modeTitle);
+
+        String[] labels = {"STRIP METADATA", "RE-ENCODE", "ROUNDTRIP", "RESET (ALL)"};
+        modeButtons = new Button[labels.length];
+        LinearLayout rowOne = new LinearLayout(this);
+        rowOne.setOrientation(LinearLayout.HORIZONTAL);
+        rowOne.setPadding(0, dp(8), 0, 0);
+        LinearLayout rowTwo = new LinearLayout(this);
+        rowTwo.setOrientation(LinearLayout.HORIZONTAL);
+        rowTwo.setPadding(0, dp(8), 0, 0);
+        for (int i = 0; i < labels.length; i++) {
+            final int index = i;
+            Button button = new Button(this);
+            button.setText(labels[i]);
+            button.setTextSize(11);
+            button.setAllCaps(true);
+            button.setPadding(0, 0, 0, 0);
+            button.setIncludeFontPadding(false);
+            button.setOnClickListener(v -> selectMode(index));
+            modeButtons[i] = button;
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, dp(44), 1f);
+            if (i % 2 == 1) {
+                params.setMargins(dp(8), 0, 0, 0);
+            }
+            if (i < 2) {
+                rowOne.addView(button, params);
+            } else {
+                rowTwo.addView(button, params);
+            }
+        }
+        screen.addView(rowOne);
+        screen.addView(rowTwo);
+        paintModeButtons();
+
+        TextView warning = line("Roundtrip and Reset change the pixels, not only the file: they destroy "
+                + "evidence, and our own detector reports a resampling trace on the result.", MUTED, 11, false);
+        warning.setPadding(0, dp(10), 0, dp(12));
+        screen.addView(warning);
+
+        Button run = new Button(this);
+        run.setText("RUN SANITIZE");
+        run.setTextSize(12);
+        run.setAllCaps(true);
+        run.setPadding(0, 0, 0, 0);
+        run.setIncludeFontPadding(false);
+        run.setTextColor(Color.parseColor("#0B1020"));
+        run.setBackground(fill());
+        run.setOnClickListener(v -> runSanitizeBatch());
+        screen.addView(run, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(46)));
+
+        batchResults = new LinearLayout(this);
+        batchResults.setOrientation(LinearLayout.VERTICAL);
+        screen.addView(batchResults);
+        return screen;
+    }
+
+    private void selectMode(int index) {
+        selectedMode = modeIds[index];
+        paintModeButtons();
+    }
+
+    private void paintModeButtons() {
+        if (modeButtons == null) {
+            return;
+        }
+        for (int i = 0; i < modeButtons.length; i++) {
+            boolean active = modeIds[i].equals(selectedMode);
+            modeButtons[i].setBackground(active ? fill() : outline());
+            modeButtons[i].setTextColor(active ? Color.parseColor("#0B1020") : TEXT);
+        }
     }
 
     private GradientDrawable card() {
@@ -235,7 +458,18 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode != PICK_IMAGE || resultCode != RESULT_OK || data == null || data.getData() == null) {
+        if (resultCode != RESULT_OK || data == null) {
+            return;
+        }
+        if (requestCode == PICK_IMAGES) {
+            takePickedImages(data);
+            return;
+        }
+        if (requestCode == SAVE_COPY) {
+            writeCopyTo(data.getData());
+            return;
+        }
+        if (requestCode != PICK_IMAGE || data.getData() == null) {
             return;
         }
         Uri uri = data.getData();
@@ -304,9 +538,11 @@ public class MainActivity extends Activity {
                     }
                     setStatus("Report ready in " + (took / 1000.0) + " s. Nothing left this device.");
                     if (pendingSanitize != null) {
-                        String mode = pendingSanitize;
+                        selectedMode = pendingSanitize;
                         pendingSanitize = null;
-                        runSanitize(mode);
+                        selectTab("sanitize");
+                        paintModeButtons();
+                        runSanitizeBatch();
                     }
                 } catch (Throwable layoutError) {
                     Log.i(TAG, "LAYOUT_FAILED " + layoutError);
@@ -447,8 +683,6 @@ public class MainActivity extends Activity {
         footer.addView(line("SHA-256 " + (fileInfo != null ? fileInfo.optString("sha256") : ""), MUTED, 10, false));
         footer.addView(line("Analysis ran on this device. Nothing was uploaded.", MUTED, 11, false));
         body.addView(footer);
-
-        addSanitizeCard();
     }
 
     private void renderPlain(String text) {
@@ -459,6 +693,253 @@ public class MainActivity extends Activity {
         view.setTextIsSelectable(true);
         card.addView(view);
         body.addView(card);
+    }
+
+    // ---------------------------------------------------------------- sanitize tab
+
+    private void pickImages() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("image/*");
+        intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+        startActivityForResult(intent, PICK_IMAGES);
+    }
+
+    private void takePickedImages(Intent data) {
+        sanitizeInputs.clear();
+        try {
+            if (data.getClipData() != null) {
+                int count = data.getClipData().getItemCount();
+                for (int i = 0; i < count; i++) {
+                    Uri uri = data.getClipData().getItemAt(i).getUri();
+                    sanitizeInputs.add(copyToCache(uri));
+                }
+            } else if (data.getData() != null) {
+                sanitizeInputs.add(copyToCache(data.getData()));
+            }
+        } catch (Throwable error) {
+            setStatus("Could not read those files: " + error);
+            return;
+        }
+        updateFilesLabel();
+        setStatus(sanitizeInputs.size() + " image(s) ready.");
+    }
+
+    private void updateFilesLabel() {
+        if (sanitizeInputs.isEmpty()) {
+            sanitizeFilesLabel.setText("No images chosen yet. Running now uses the bundled sample.");
+            return;
+        }
+        StringBuilder names = new StringBuilder();
+        for (int i = 0; i < sanitizeInputs.size(); i++) {
+            if (i > 0) {
+                names.append(", ");
+            }
+            names.append(sanitizeInputs.get(i).getName());
+        }
+        sanitizeFilesLabel.setText(sanitizeInputs.size() + " image(s): " + names);
+    }
+
+    private File sampleFile() throws Exception {
+        File out = new File(getCacheDir(), "sample-photo.jpg");
+        if (out.exists() && out.length() > 0) {
+            return out;
+        }
+        try (InputStream in = getAssets().open("sample-photo.jpg");
+             OutputStream os = new FileOutputStream(out)) {
+            byte[] buffer = new byte[8192];
+            int read;
+            while ((read = in.read(buffer)) > 0) {
+                os.write(buffer, 0, read);
+            }
+        }
+        return out;
+    }
+
+    private void runSanitizeBatch() {
+        final String mode = selectedMode;
+        setStatus("Sanitizing (" + mode.replace("_", " ") + ")…");
+        worker.execute(() -> {
+            List<String> results = new ArrayList<>();
+            String failure = null;
+            try {
+                List<File> inputs = new ArrayList<>(sanitizeInputs);
+                if (inputs.isEmpty()) {
+                    inputs.add(sampleFile());
+                }
+                File outDir = getExternalFilesDir(null);
+                if (outDir == null) {
+                    outDir = getCacheDir();
+                }
+                File target = new File(outDir, "sanitized");
+                if (!target.exists() && !target.mkdirs()) {
+                    throw new IllegalStateException("could not create " + target);
+                }
+                long started = System.currentTimeMillis();
+                PyObject runner = Python.getInstance().getModule("runner");
+                for (File input : inputs) {
+                    String json = runner.callAttr("sanitize_json", input.getAbsolutePath(),
+                            target.getAbsolutePath(), mode).toString();
+                    results.add(json);
+                    try {
+                        // A second copy inside the app's private files, so the file can be read back
+                        // from the device for verification without asking for any permission.
+                        JSONObject parsed = new JSONObject(json);
+                        File internal = new File(getFilesDir(), "sanitized");
+                        if (internal.exists() || internal.mkdirs()) {
+                            File produced = new File(parsed.optString("output"));
+                            if (produced.exists()) {
+                                copyFile(produced, new File(internal, produced.getName()));
+                            }
+                        }
+                    } catch (Throwable copyError) {
+                        Log.i(TAG, "SANITIZE_COPY_FAILED " + copyError);
+                    }
+                }
+                long took = System.currentTimeMillis() - started;
+                Log.i(TAG, "SANITIZE_READY mode=" + mode + " files=" + results.size() + " took_ms=" + took);
+                final long elapsed = took;
+                ui.post(() -> {
+                    try {
+                        renderBatchResults(results);
+                        setStatus("Sanitize done in " + (elapsed / 1000.0) + " s for "
+                                + results.size() + " file(s). Nothing left this device.");
+                    } catch (Throwable layoutError) {
+                        Log.i(TAG, "SANITIZE_LAYOUT_FAILED " + layoutError);
+                        setStatus("Sanitize ran but the result could not be drawn: " + layoutError);
+                    }
+                });
+            } catch (Throwable error) {
+                failure = String.valueOf(error);
+                Log.i(TAG, "SANITIZE_FAILED " + error);
+                final String message = failure;
+                ui.post(() -> setStatus("Sanitize failed: " + message));
+            }
+        });
+    }
+
+    private void copyFile(File from, File to) throws Exception {
+        try (InputStream in = new java.io.FileInputStream(from);
+             OutputStream out = new FileOutputStream(to)) {
+            byte[] buffer = new byte[65536];
+            int read;
+            while ((read = in.read(buffer)) > 0) {
+                out.write(buffer, 0, read);
+            }
+        }
+    }
+
+    private void renderBatchResults(List<String> results) throws Exception {
+        batchResults.removeAllViews();
+        for (String json : results) {
+            JSONObject result = new JSONObject(json);
+            appendSanitizeLog(result);
+            batchResults.addView(sanitizeResultCard(result));
+        }
+        addRecentRuns(batchResults);
+    }
+
+    private LinearLayout sanitizeResultCard(JSONObject result) throws Exception {
+        LinearLayout card = newCard();
+        card.addView(line(result.optString("label"), TEXT, 15, true));
+
+        TextView fileName = line(result.optString("output_name"), MUTED, 12, false);
+        fileName.setPadding(0, dp(3), 0, dp(8));
+        card.addView(fileName);
+
+        JSONArray steps = result.optJSONArray("steps");
+        for (int i = 0; steps != null && i < steps.length(); i++) {
+            JSONObject step = steps.getJSONObject(i);
+            TextView action = line((i + 1) + ". " + step.optString("action"), TEXT, 12, false);
+            action.setPadding(0, dp(6), 0, 0);
+            card.addView(action);
+            TextView detail = line(step.optString("detail"), MUTED, 11, false);
+            detail.setPadding(dp(12), dp(2), 0, 0);
+            card.addView(detail);
+        }
+
+        JSONArray removed = result.optJSONArray("removed");
+        if (removed != null && removed.length() > 0) {
+            TextView title = line("Removed from the file", TEXT, 12, true);
+            title.setPadding(0, dp(10), 0, 0);
+            card.addView(title);
+            for (int i = 0; i < removed.length(); i++) {
+                TextView item = line("- " + removed.optString(i), MUTED, 11, false);
+                item.setPadding(dp(12), dp(2), 0, 0);
+                card.addView(item);
+            }
+        }
+
+        JSONObject before = result.optJSONObject("before");
+        JSONObject after = result.optJSONObject("after");
+        if (before != null && after != null) {
+            TextView b = line("Before: AI-generated " + before.optInt("generated_pct")
+                    + "% - " + before.optString("verdict"), MUTED, 11, false);
+            b.setPadding(0, dp(10), 0, 0);
+            card.addView(b);
+            card.addView(line("After: AI-generated " + after.optInt("generated_pct")
+                    + "% - " + after.optString("verdict"), MUTED, 11, false));
+        }
+
+        if (result.optBoolean("pixels_changed")) {
+            TextView warn = line("Pixels changed", WARN, 12, true);
+            warn.setPadding(0, dp(10), 0, 0);
+            card.addView(warn);
+        }
+
+        TextView note = line(result.optString("note"), MUTED, 11, false);
+        note.setPadding(0, dp(8), 0, dp(10));
+        card.addView(note);
+
+        final File output = new File(result.optString("output"));
+        final String name = result.optString("output_name");
+        Button save = new Button(this);
+        save.setText("DOWNLOAD");
+        save.setTextSize(12);
+        save.setAllCaps(true);
+        save.setPadding(0, 0, 0, 0);
+        save.setIncludeFontPadding(false);
+        save.setTextColor(Color.parseColor("#0B1020"));
+        save.setBackground(fill());
+        save.setOnClickListener(v -> saveCopy(output, name));
+        card.addView(save, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(44)));
+        return card;
+    }
+
+    private void saveCopy(File source, String name) {
+        if (source == null || !source.exists()) {
+            setStatus("That file is not on disk any more.");
+            return;
+        }
+        pendingSave = source;
+        Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType(source.getName().endsWith(".jpg") ? "image/jpeg" : "image/png");
+        intent.putExtra(Intent.EXTRA_TITLE, name);
+        startActivityForResult(intent, SAVE_COPY);
+    }
+
+    private void writeCopyTo(Uri target) {
+        if (target == null || pendingSave == null) {
+            return;
+        }
+        try (InputStream in = new java.io.FileInputStream(pendingSave);
+             OutputStream out = getContentResolver().openOutputStream(target)) {
+            if (out == null) {
+                throw new IllegalStateException("no stream for " + target);
+            }
+            byte[] buffer = new byte[65536];
+            int read;
+            while ((read = in.read(buffer)) > 0) {
+                out.write(buffer, 0, read);
+            }
+            setStatus("Saved a copy of " + pendingSave.getName() + " to the location you chose.");
+        } catch (Throwable error) {
+            setStatus("Could not save the copy: " + error);
+        } finally {
+            pendingSave = null;
+        }
     }
 
     // ---------------------------------------------------------------- sanitize

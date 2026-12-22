@@ -130,8 +130,11 @@ jobs:
             for i in $(seq 1 120); do adb logcat -d -s TrustFrame:* | grep -q SANITIZE_READY && break; sleep 1; done
             sleep 2
             adb exec-out screencap -p > app-screen.png
+            adb exec-out screencap -p > analyze.png
+            adb shell input swipe 540 1900 540 500 300
+            sleep 2
             adb exec-out screencap -p > sanitize-tab.png
-            adb shell input swipe 540 1900 540 700 300
+            adb shell input swipe 540 1900 540 900 300
             sleep 2
             adb exec-out screencap -p > sanitize-download.png
             adb shell am force-stop com.trustframe.app
@@ -139,6 +142,11 @@ jobs:
             adb shell am start -n com.trustframe.app/.MainActivity --ez auto_drawer true
             sleep 4
             adb exec-out screencap -p > drawer.png
+            adb shell am force-stop com.trustframe.app
+            sleep 1
+            adb shell am start -n com.trustframe.app/.MainActivity --ez auto_tab sanitize --ez auto_drawer true
+            sleep 4
+            adb exec-out screencap -p > drawer-selected.png
             adb shell run-as com.trustframe.app ls -l files/sanitized > device-files.txt || true
             adb shell run-as com.trustframe.app cat files/sanitized/sample-photo-rebuilt.png > sanitized-output.png || true
             cat device-files.txt
@@ -213,9 +221,11 @@ jobs:
             mkdir -p ci
             cp app-screen.png ci/app-screen.png
             cp app-screen-layers.png ci/app-screen-layers.png 2>/dev/null || true
+            cp analyze.png ci/analyze.png 2>/dev/null || true
             cp sanitize-tab.png ci/sanitize-tab.png 2>/dev/null || true
             cp sanitize-download.png ci/sanitize-download.png 2>/dev/null || true
             cp drawer.png ci/drawer.png 2>/dev/null || true
+            cp drawer-selected.png ci/drawer-selected.png 2>/dev/null || true
             cp device-report.txt ci/device-report.txt 2>/dev/null || true
             cp device-model.txt ci/device-model.txt 2>/dev/null || true
             git config user.name "trustframe-ci"
@@ -233,9 +243,11 @@ jobs:
             device-report.txt
             app-screen.png
             app-screen-layers.png
+            analyze.png
             sanitize-tab.png
             sanitize-download.png
             drawer.png
+            drawer-selected.png
             app-log.txt
             device-model.txt
           if-no-files-found: warn

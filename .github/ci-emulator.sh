@@ -88,7 +88,7 @@ launch --ez auto_sample true --ez auto_export true || exit 1
 for i in $(seq 1 120); do adb logcat -d -s TrustFrame:* | grep -q PDF_READY && break; sleep 1; done
 sleep 3
 adb exec-out screencap -p > report-top.png
-adb shell input swipe 540 1600 540 700 300
+for i in $(seq 1 10); do adb shell input swipe 540 1600 540 600 200; sleep 1; done
 sleep 2
 adb exec-out screencap -p > report-buttons.png
 adb exec-out run-as com.trustframe.app cat cache/trustframe-report.pdf > report.pdf
@@ -159,7 +159,7 @@ launch --es auto_batch_paths "batch-a.jpg,batch-b.png" --ez auto_export true || 
 for i in $(seq 1 200); do adb logcat -d -s TrustFrame:* | grep -q "BATCH_READY" && break; sleep 1; done
 sleep 4
 adb exec-out screencap -p > batch-top.png
-adb shell input swipe 540 1600 540 700 300
+for i in $(seq 1 10); do adb shell input swipe 540 1600 540 600 200; sleep 1; done
 sleep 2
 adb exec-out screencap -p > batch-buttons.png
 adb exec-out run-as com.trustframe.app cat cache/trustframe-batch-report.pdf > batch-report.pdf

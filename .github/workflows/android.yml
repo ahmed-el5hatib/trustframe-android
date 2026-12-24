@@ -132,7 +132,7 @@ jobs:
         run: |
           set -euo pipefail
           curl -sSL -o previous.apk \
-            https://github.com/ahmed-el5hatib/trustframe-android/releases/download/android-v0.1.6/app-debug.apk
+            https://github.com/ahmed-el5hatib/trustframe-android/releases/download/android-v0.1.7/app-debug.apk
           ls -l previous.apk
 
       - name: Run the app and the engine test on an emulator
@@ -271,10 +271,10 @@ jobs:
         if: always()
         run: |
           mkdir -p ci
-          for f in install-old.txt install-new.txt version-old.txt version-new.txt uninstall-new.txt update-install.txt update-version.txt launch.txt device-report.txt device-model.txt; do
+          for f in install-old.txt install-new.txt version-old.txt version-new.txt uninstall-new.txt update-install.txt update-version.txt launch.txt device-report.txt device-model.txt pdf-check.txt; do
             cp "$f" ci/ 2>/dev/null || true
           done
-          for p in analyze.png analyze-layers.png sanitize-tab.png sanitize-download.png drawer.png drawer-rtl.png sanitize-rtl.png analyze-rtl.png; do
+          for p in analyze.png analyze-layers.png sanitize-tab.png sanitize-download.png drawer.png drawer-rtl.png sanitize-rtl.png analyze-rtl.png report-pdf.png report.pdf; do
             cp "$p" ci/ 2>/dev/null || true
           done
           git config user.name "trustframe-ci"

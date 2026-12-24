@@ -1,15 +1,21 @@
 package com.trustframe.app;
 
 import android.app.Activity;
+import android.content.ContentValues;
 import android.content.Intent;
 import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.pdf.PdfDocument;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.MediaStore;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
@@ -30,6 +36,7 @@ import org.json.JSONObject;
 
 import java.io.BufferedReader;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.FileReader;
 import java.io.FileWriter;
@@ -68,6 +75,8 @@ public class MainActivity extends Activity {
     private LinearLayout settingsScreen;
     private LinearLayout aboutScreen;
     private LinearLayout reportBody;
+    private JSONObject lastReport;
+    private boolean autoExport;
     private LinearLayout batchResults;
     private LinearLayout fileList;
     private LinearLayout modeList;
@@ -130,6 +139,9 @@ public class MainActivity extends Activity {
             }
             if (intent.getBooleanExtra("auto_drawer", false)) {
                 ui.postDelayed(this::openDrawer, 700);
+            }
+            if (intent.getBooleanExtra("auto_export", false)) {
+                autoExport = true;
             }
             if (intent.getBooleanExtra("auto_sample", false)) {
                 analyzeSample();
@@ -452,7 +464,11 @@ public class MainActivity extends Activity {
                 try {
                     reportBody.removeAllViews();
                     if (parsed != null) {
+                        lastReport = parsed;
                         renderReport(parsed);
+                        if (autoExport) {
+                            exportReportPdf(false);
+                        }
                     } else {
                         LinearLayout card = uiKit.card();
                         TextView view = uiKit.text(plainText == null ? "No report text." : plainText,
@@ -620,6 +636,235 @@ public class MainActivity extends Activity {
         sha.setPadding(0, uiKit.dp(Ui.S3), 0, 0);
         limits.addView(sha);
         reportBody.addView(limits);
+
+        LinearLayout take = uiKit.card();
+        take.addView(uiKit.sectionTitle("Take the report with you"));
+        TextView takeNote = uiKit.text(
+                "A PDF of everything above, written on this device. Nothing is uploaded.",
+                Ui.SECONDARY, Ui.INK2, false);
+        takeNote.setPadding(0, uiKit.dp(Ui.S1), 0, 0);
+        take.addView(takeNote);
+
+        LinearLayout takeButtons = uiKit.horizontal();
+        takeButtons.setPadding(0, uiKit.dp(Ui.S3), 0, 0);
+        TextView savePdf = uiKit.button("Save PDF", false);
+        savePdf.setOnClickListener(v -> exportReportPdf(false));
+        takeButtons.addView(savePdf, uiKit.weight(1f));
+        TextView sharePdf = uiKit.button("Share PDF", true);
+        LinearLayout.LayoutParams shareParams = uiKit.weight(1f);
+        shareParams.setMargins(uiKit.dp(Ui.S2), 0, 0, 0);
+        sharePdf.setOnClickListener(v -> exportReportPdf(true));
+        takeButtons.addView(sharePdf, shareParams);
+        take.addView(takeButtons);
+        reportBody.addView(take);
+    }
+
+    // ---------------------------------------------------------------- pdf report
+
+    private void exportReportPdf(boolean share) {
+        if (lastReport == null) {
+            return;
+        }
+        try {
+            File pdf = new File(getCacheDir(), "trustframe-report.pdf");
+            writeReportPdf(lastReport, pdf);
+            Uri uri = publishPdf(pdf);
+            Log.i(TAG, "PDF_READY bytes=" + pdf.length() + " shared=" + share + " uri=" + uri);
+            if (share && uri != null) {
+                Intent send = new Intent(Intent.ACTION_SEND);
+                send.setType("application/pdf");
+                send.putExtra(Intent.EXTRA_STREAM, uri);
+                send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                startActivity(Intent.createChooser(send, "Share the report"));
+            } else if (uri != null) {
+                setStatus("Saved to Downloads/TrustFrame as trustframe-report.pdf.");
+            } else {
+                setStatus("Saved inside the app's own folder: " + pdf.getAbsolutePath());
+            }
+        } catch (Throwable error) {
+            Log.i(TAG, "PDF_FAILED " + error);
+            setStatus("The PDF could not be written: " + error);
+        }
+    }
+
+    private Uri publishPdf(File pdf) throws Exception {
+        if (Build.VERSION.SDK_INT < 29) {
+            return null;
+        }
+        ContentValues values = new ContentValues();
+        values.put(MediaStore.Downloads.DISPLAY_NAME, "trustframe-report.pdf");
+        values.put(MediaStore.Downloads.MIME_TYPE, "application/pdf");
+        values.put(MediaStore.Downloads.RELATIVE_PATH, "Download/TrustFrame");
+        values.put(MediaStore.Downloads.IS_PENDING, 1);
+        Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+        if (uri == null) {
+            return null;
+        }
+        InputStream in = new FileInputStream(pdf);
+        OutputStream out = getContentResolver().openOutputStream(uri);
+        byte[] buffer = new byte[8192];
+        int read;
+        while ((read = in.read(buffer)) > 0) {
+            out.write(buffer, 0, read);
+        }
+        out.close();
+        in.close();
+        values.clear();
+        values.put(MediaStore.Downloads.IS_PENDING, 0);
+        getContentResolver().update(uri, values, null, null);
+        return uri;
+    }
+
+    private void writeReportPdf(JSONObject report, File out) throws Exception {
+        JSONObject fileInfo = report.optJSONObject("file");
+        JSONObject head = report.getJSONObject("headline");
+        JSONObject verdict = report.getJSONObject("verdict");
+        JSONObject decay = report.optJSONObject("decay");
+
+        PdfWriter writer = new PdfWriter();
+        writer.paragraph("TrustFrame evidence report", writer.title, 24, 2);
+        writer.paragraph("Written on this device by TrustFrame " + appVersionName()
+                + ", engine " + engineVersionText() + ".", writer.small, 12, 2);
+        writer.paragraph("This is evidence, not a verdict. No layer here can prove an image is authentic.",
+                writer.small, 12, 14);
+
+        if (fileInfo != null) {
+            writer.paragraph("File", writer.bodyBold, 15, 2);
+            writer.paragraph(fileInfo.optString("name") + "   "
+                    + fileInfo.optInt("width") + " x " + fileInfo.optInt("height") + "   "
+                    + fileInfo.optString("format"), writer.body, 13, 2);
+            writer.paragraph("SHA-256 " + fileInfo.optString("sha256"), writer.small, 11, 14);
+        }
+
+        writer.paragraph("Result", writer.bodyBold, 15, 2);
+        writer.paragraph("AI-generated " + head.optInt("generated_pct") + "%   ·   Authentic "
+                + head.optInt("authentic_pct") + "%", writer.body, 13, 3);
+        writer.paragraph(verdict.optString("label") + "   (confidence: "
+                + verdict.optString("confidence") + ")", writer.bodyBold, 13, 3);
+        writer.paragraph(head.optString("sentence"), writer.body, 13, 10);
+        if (decay != null) {
+            writer.paragraph("Evidence still intact: " + decay.optInt("remaining_pct") + "%",
+                    writer.bodyBold, 13, 2);
+            writer.paragraph(decay.optString("sentence"), writer.small, 11, 12);
+        }
+
+        JSONArray layers = report.optJSONArray("layers");
+        for (int i = 0; layers != null && i < layers.length(); i++) {
+            JSONObject layer = layers.getJSONObject(i);
+            int score = layer.has("score") && !layer.isNull("score") ? layer.optInt("score") : -1;
+            writer.paragraph(layer.optString("name") + (score < 0 ? "   ·   not scored"
+                    : "   ·   " + score + " / 100"), writer.bodyBold, 13, 2);
+            if (layer.optString("summary").length() > 0) {
+                writer.paragraph(layer.optString("summary"), writer.body, 12, 2);
+            }
+            JSONArray findings = layer.optJSONArray("findings");
+            for (int f = 0; findings != null && f < findings.length(); f++) {
+                JSONObject finding = findings.getJSONObject(f);
+                String points = finding.optInt("points", 0) == 0 ? ""
+                        : "  (" + (finding.optInt("points") > 0 ? "+" : "") + finding.optInt("points") + ")";
+                writer.paragraph("· " + finding.optString("title") + points, writer.smallBold, 11, 1);
+                if (finding.optString("detail").length() > 0) {
+                    writer.paragraph("   " + finding.optString("detail"), writer.small, 11, 1);
+                }
+            }
+            writer.space(8);
+        }
+
+        JSONArray limitations = report.optJSONArray("limitations");
+        if (limitations != null && limitations.length() > 0) {
+            writer.paragraph("What this report cannot tell you", writer.bodyBold, 14, 3);
+            for (int i = 0; i < limitations.length(); i++) {
+                writer.paragraph("· " + limitations.optString(i), writer.small, 11, 1);
+            }
+        }
+        writer.finish(out);
+    }
+
+    private class PdfWriter {
+        final PdfDocument document = new PdfDocument();
+        final int pageWidth = 595;
+        final int pageHeight = 842;
+        final int margin = 48;
+        final Paint title;
+        final Paint body;
+        final Paint bodyBold;
+        final Paint small;
+        final Paint smallBold;
+        PdfDocument.Page page;
+        Canvas canvas;
+        float y;
+        int pageNo;
+
+        PdfWriter() {
+            title = ink(18, true);
+            body = ink(10, false);
+            bodyBold = ink(10, true);
+            small = ink(8.5f, false);
+            smallBold = ink(8.5f, true);
+            newPage();
+        }
+
+        Paint ink(float size, boolean bold) {
+            Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            paint.setTextSize(size);
+            paint.setColor(Ui.INK);
+            paint.setTypeface(Typeface.create("sans-serif", bold ? Typeface.BOLD : Typeface.NORMAL));
+            return paint;
+        }
+
+        void newPage() {
+            if (page != null) {
+                document.finishPage(page);
+            }
+            page = document.startPage(new PdfDocument.PageInfo.Builder(pageWidth, pageHeight, ++pageNo).create());
+            canvas = page.getCanvas();
+            y = margin;
+        }
+
+        void space(float amount) {
+            y += amount;
+            if (y > pageHeight - margin) {
+                newPage();
+            }
+        }
+
+        void paragraph(String text, Paint paint, float leading, float gapAfter) {
+            int usable = pageWidth - margin * 2;
+            String[] words = text.split(" ");
+            StringBuilder line = new StringBuilder();
+            for (String word : words) {
+                String candidate = line.length() == 0 ? word : line + " " + word;
+                if (paint.measureText(candidate) > usable && line.length() > 0) {
+                    draw(line.toString(), paint, leading);
+                    line = new StringBuilder(word);
+                } else {
+                    line = new StringBuilder(candidate);
+                }
+            }
+            if (line.length() > 0) {
+                draw(line.toString(), paint, leading);
+            }
+            y += gapAfter;
+        }
+
+        void draw(String line, Paint paint, float leading) {
+            if (y + leading > pageHeight - margin) {
+                newPage();
+            }
+            canvas.drawText(line, margin, y, paint);
+            y += leading;
+        }
+
+        void finish(File out) throws Exception {
+            if (page != null) {
+                document.finishPage(page);
+                page = null;
+            }
+            FileOutputStream stream = new FileOutputStream(out);
+            document.writeTo(stream);
+            stream.close();
+            document.close();
+        }
     }
 
     private LinearLayout layerCard(JSONObject layer) throws Exception {

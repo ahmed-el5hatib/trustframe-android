@@ -83,6 +83,28 @@ for i in $(seq 1 90); do adb logcat -d -s TrustFrame:* | grep -q REPORT_READY &&
 sleep 2
 adb exec-out screencap -p > analyze.png
 
+echo "=== write the PDF report on the device ==="
+launch --ez auto_sample true --ez auto_export true || exit 1
+for i in $(seq 1 120); do adb logcat -d -s TrustFrame:* | grep -q PDF_READY && break; sleep 1; done
+sleep 3
+adb exec-out screencap -p > report-pdf.png
+adb exec-out run-as com.trustframe.app cat cache/trustframe-report.pdf > report.pdf
+{
+  echo "pdf bytes: $(stat -c%s report.pdf)"
+  echo "header: $(head -c 8 report.pdf)"
+  echo "pages: $(grep -a -c '/Type /Page' report.pdf)"
+  echo "app log: $(adb logcat -d -s TrustFrame:* | grep PDF_READY | tail -1)"
+} > pdf-check.txt
+cat pdf-check.txt
+if [ "$(head -c 4 report.pdf)" != "%PDF" ]; then
+  echo "the exported file is not a PDF"
+  exit 1
+fi
+if [ "$(stat -c%s report.pdf)" -lt 4000 ]; then
+  echo "the exported PDF is too small to be a report"
+  exit 1
+fi
+
 launch --es auto_tab sanitize --es auto_sanitize roundtrip || exit 1
 for i in $(seq 1 150); do adb logcat -d -s TrustFrame:* | grep -q SANITIZE_READY && break; sleep 1; done
 sleep 2

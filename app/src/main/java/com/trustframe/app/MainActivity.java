@@ -76,6 +76,7 @@ public class MainActivity extends Activity {
     private LinearLayout aboutScreen;
     private LinearLayout reportBody;
     private JSONObject lastReport;
+    private JSONArray lastBatch;
     private boolean autoExport;
     private LinearLayout batchResults;
     private LinearLayout fileList;
@@ -142,6 +143,25 @@ public class MainActivity extends Activity {
             }
             if (intent.getBooleanExtra("auto_export", false)) {
                 autoExport = true;
+            }
+            String batchPaths = intent.getStringExtra("auto_batch_paths");
+            if (batchPaths != null && batchPaths.length() > 0) {
+                List<File> files = new ArrayList<>();
+                for (String part : batchPaths.split(";")) {
+                    if (part.trim().length() == 0) {
+                        continue;
+                    }
+                    File file = new File(part.trim());
+                    if (!file.isAbsolute()) {
+                        file = new File(getCacheDir(), part.trim());
+                    }
+                    if (file.exists()) {
+                        files.add(file);
+                    }
+                }
+                if (files.size() > 1) {
+                    runBatch(files);
+                }
             }
             if (intent.getBooleanExtra("auto_sample", false)) {
                 analyzeSample();
@@ -365,11 +385,12 @@ public class MainActivity extends Activity {
         LinearLayout screen = uiKit.vertical();
 
         LinearLayout actions = uiKit.horizontal();
-        TextView pick = uiKit.button("Pick image", false);
+        TextView pick = uiKit.button("Pick images", false);
         pick.setOnClickListener(v -> {
             Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
             intent.addCategory(Intent.CATEGORY_OPENABLE);
             intent.setType("image/*");
+            intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
             startActivityForResult(intent, PICK_IMAGE);
         });
         actions.addView(pick, uiKit.weight(1f));
@@ -420,18 +441,173 @@ public class MainActivity extends Activity {
             writeCopyTo(data.getData());
             return;
         }
-        if (requestCode != PICK_IMAGE || data.getData() == null) {
+        if (requestCode != PICK_IMAGE) {
             return;
         }
-        Uri uri = data.getData();
-        setStatus("Reading the file…");
+        List<Uri> picked = new ArrayList<>();
+        if (data.getClipData() != null) {
+            for (int i = 0; i < data.getClipData().getItemCount() && picked.size() < 12; i++) {
+                picked.add(data.getClipData().getItemAt(i).getUri());
+            }
+        } else if (data.getData() != null) {
+            picked.add(data.getData());
+        }
+        if (picked.isEmpty()) {
+            return;
+        }
+        final List<Uri> uris = picked;
+        setStatus(uris.size() == 1 ? "Reading the file…" : "Reading " + uris.size() + " files…");
         worker.execute(() -> {
             try {
-                runReport(copyToCache(uri));
+                List<File> files = new ArrayList<>();
+                for (Uri uri : uris) {
+                    files.add(copyToCache(uri));
+                }
+                if (files.size() == 1) {
+                    runReport(files.get(0));
+                } else {
+                    runBatch(files);
+                }
             } catch (Throwable error) {
-                ui.post(() -> setStatus("Could not read that file: " + error));
+                ui.post(() -> setStatus("Could not read those files: " + error));
             }
         });
+    }
+
+    private void runBatch(List<File> files) {
+        setStatus("Analysing " + files.size() + " images…");
+        worker.execute(() -> {
+            JSONArray reports = new JSONArray();
+            int done = 0;
+            for (File file : files) {
+                try {
+                    File artifacts = new File(getCacheDir(), "artifacts");
+                    if (!artifacts.exists() && !artifacts.mkdirs()) {
+                        throw new IllegalStateException("could not create " + artifacts);
+                    }
+                    PyObject runner = Python.getInstance().getModule("runner");
+                    String json = runner.callAttr("analyze_json", file.getAbsolutePath(),
+                            artifacts.getAbsolutePath()).toString();
+                    reports.put(new JSONObject(json));
+                    done++;
+                    final int soFar = done;
+                    ui.post(() -> setStatus("Analysed " + soFar + " of " + files.size() + "…"));
+                } catch (Throwable error) {
+                    Log.i(TAG, "BATCH_ITEM_FAILED " + file.getName() + " " + error);
+                }
+            }
+            Log.i(TAG, "BATCH_READY count=" + reports.length() + " of=" + files.size());
+            final JSONArray result = reports;
+            ui.post(() -> {
+                if (result.length() == 0) {
+                    setStatus("None of those images could be analysed.");
+                    return;
+                }
+                lastBatch = result;
+                renderBatch(result);
+                if (autoExport) {
+                    exportBatchPdf(false);
+                }
+            });
+        });
+    }
+
+    private void renderBatch(JSONArray reports) {
+        reportBody.removeAllViews();
+
+        LinearLayout head = uiKit.card();
+        head.addView(uiKit.sectionTitle("Batch of " + reports.length() + " images"));
+        TextView note = uiKit.text(
+                "Each image is analysed on its own. The PDF holds a summary and one section per image.",
+                Ui.SECONDARY, Ui.INK2, false);
+        note.setPadding(0, uiKit.dp(Ui.S1), 0, 0);
+        head.addView(note);
+        reportBody.addView(head);
+
+        for (int i = 0; i < reports.length(); i++) {
+            try {
+                reportBody.addView(batchCard(reports.getJSONObject(i)));
+            } catch (Throwable error) {
+                Log.i(TAG, "BATCH_CARD_FAILED " + error);
+            }
+        }
+
+        LinearLayout take = uiKit.card();
+        take.addView(uiKit.sectionTitle("Take the batch with you"));
+        TextView takeNote = uiKit.text(
+                "One PDF with every image in this batch. Written on this device. Nothing is uploaded.",
+                Ui.SECONDARY, Ui.INK2, false);
+        takeNote.setPadding(0, uiKit.dp(Ui.S1), 0, 0);
+        take.addView(takeNote);
+        LinearLayout buttons = uiKit.horizontal();
+        buttons.setPadding(0, uiKit.dp(Ui.S3), 0, 0);
+        TextView save = uiKit.button("Save PDF", false);
+        save.setOnClickListener(v -> exportBatchPdf(false));
+        buttons.addView(save, uiKit.weight(1f));
+        TextView share = uiKit.button("Share PDF", true);
+        LinearLayout.LayoutParams shareParams = uiKit.weight(1f);
+        shareParams.setMargins(uiKit.dp(Ui.S2), 0, 0, 0);
+        share.setOnClickListener(v -> exportBatchPdf(true));
+        buttons.addView(share, shareParams);
+        take.addView(buttons);
+        reportBody.addView(take);
+
+        setStatus("Batch ready: " + reports.length() + " images. Nothing left this device.");
+    }
+
+    private LinearLayout batchCard(JSONObject report) throws Exception {
+        JSONObject fileInfo = report.optJSONObject("file");
+        JSONObject head = report.getJSONObject("headline");
+        JSONObject verdict = report.getJSONObject("verdict");
+        JSONObject decay = report.optJSONObject("decay");
+
+        LinearLayout card = uiKit.card();
+        card.addView(uiKit.text(fileInfo != null ? fileInfo.optString("name") : "image",
+                Ui.BODY, Ui.INK, true));
+
+        String label = verdict.optString("label");
+        String lower = label.toLowerCase();
+        TextView chip = lower.contains("no evidence")
+                ? uiKit.chip(label, Ui.CHIP_GREEN_BG, Ui.CHIP_GREEN_LINE, Ui.GREEN)
+                : lower.contains("conflicting")
+                ? uiKit.chip(label, Ui.CHIP_GREY_BG, Ui.CHIP_GREY_LINE, Ui.INK2)
+                : uiKit.chip(label, Ui.CHIP_RED_BG, Ui.CHIP_RED_LINE, Ui.RED);
+        LinearLayout chipRow = uiKit.horizontal();
+        chipRow.setPadding(0, uiKit.dp(Ui.S2), 0, 0);
+        chipRow.addView(chip);
+        card.addView(chipRow);
+
+        TextView numbers = uiKit.text("AI-generated " + head.optInt("generated_pct") + "%   ·   Authentic "
+                + head.optInt("authentic_pct") + "%   ·   confidence " + verdict.optString("confidence"),
+                Ui.SECONDARY, Ui.INK2, false);
+        numbers.setPadding(0, uiKit.dp(Ui.S2), 0, 0);
+        card.addView(numbers);
+        if (decay != null) {
+            TextView kept = uiKit.text("Evidence still intact: " + decay.optInt("remaining_pct") + "%",
+                    Ui.CAPTION, Ui.MUTED, false);
+            kept.setPadding(0, uiKit.dp(Ui.S1), 0, 0);
+            card.addView(kept);
+        }
+
+        TextView open = uiKit.button("Open the full report", false);
+        LinearLayout.LayoutParams openParams = uiKit.fill();
+        openParams.setMargins(0, uiKit.dp(Ui.S3), 0, 0);
+        open.setOnClickListener(v -> {
+            lastReport = report;
+            try {
+                reportBody.removeAllViews();
+                LinearLayout back = uiKit.card();
+                TextView backButton = uiKit.button("Back to the batch", false);
+                backButton.setOnClickListener(b -> renderBatch(lastBatch));
+                back.addView(backButton);
+                reportBody.addView(back);
+                renderReport(report);
+            } catch (Throwable error) {
+                setStatus("That report could not be drawn: " + error);
+            }
+        });
+        card.addView(open, openParams);
+        return card;
     }
 
     private void runReport(File file) {
@@ -668,7 +844,7 @@ public class MainActivity extends Activity {
         try {
             File pdf = new File(getCacheDir(), "trustframe-report.pdf");
             writeReportPdf(lastReport, pdf);
-            Uri uri = publishPdf(pdf);
+            Uri uri = publishPdf(pdf, "trustframe-report.pdf");
             Log.i(TAG, "PDF_READY bytes=" + pdf.length() + " shared=" + share + " uri=" + uri);
             if (share && uri != null) {
                 Intent send = new Intent(Intent.ACTION_SEND);
@@ -687,12 +863,38 @@ public class MainActivity extends Activity {
         }
     }
 
-    private Uri publishPdf(File pdf) throws Exception {
+    private void exportBatchPdf(boolean share) {
+        if (lastBatch == null || lastBatch.length() == 0) {
+            return;
+        }
+        try {
+            File pdf = new File(getCacheDir(), "trustframe-batch-report.pdf");
+            writeBatchPdf(lastBatch, pdf);
+            Uri uri = publishPdf(pdf, "trustframe-batch-report.pdf");
+            Log.i(TAG, "PDF_READY batch bytes=" + pdf.length() + " shared=" + share + " uri=" + uri);
+            if (share && uri != null) {
+                Intent send = new Intent(Intent.ACTION_SEND);
+                send.setType("application/pdf");
+                send.putExtra(Intent.EXTRA_STREAM, uri);
+                send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                startActivity(Intent.createChooser(send, "Share the batch report"));
+            } else if (uri != null) {
+                setStatus("Saved to Downloads/TrustFrame as trustframe-batch-report.pdf.");
+            } else {
+                setStatus("Saved inside the app's own folder: " + pdf.getAbsolutePath());
+            }
+        } catch (Throwable error) {
+            Log.i(TAG, "PDF_FAILED " + error);
+            setStatus("The batch PDF could not be written: " + error);
+        }
+    }
+
+    private Uri publishPdf(File pdf, String name) throws Exception {
         if (Build.VERSION.SDK_INT < 29) {
             return null;
         }
         ContentValues values = new ContentValues();
-        values.put(MediaStore.Downloads.DISPLAY_NAME, "trustframe-report.pdf");
+        values.put(MediaStore.Downloads.DISPLAY_NAME, name);
         values.put(MediaStore.Downloads.MIME_TYPE, "application/pdf");
         values.put(MediaStore.Downloads.RELATIVE_PATH, "Download/TrustFrame");
         values.put(MediaStore.Downloads.IS_PENDING, 1);
@@ -716,15 +918,50 @@ public class MainActivity extends Activity {
     }
 
     private void writeReportPdf(JSONObject report, File out) throws Exception {
+        PdfWriter writer = new PdfWriter();
+        writeReportSection(writer, report, true);
+        writer.finish(out);
+    }
+
+    private void writeBatchPdf(JSONArray reports, File out) throws Exception {
+        PdfWriter writer = new PdfWriter();
+        writer.paragraph("TrustFrame batch report", writer.title, 24, 2);
+        writer.paragraph("Written on this device by TrustFrame " + appVersionName()
+                + ", engine " + engineVersionText() + ".", writer.small, 12, 2);
+        writer.paragraph("Each image was analysed on its own. This is evidence, not a verdict.",
+                writer.small, 12, 12);
+
+        writer.paragraph("Summary", writer.bodyBold, 14, 3);
+        for (int i = 0; i < reports.length(); i++) {
+            JSONObject item = reports.getJSONObject(i);
+            JSONObject itemFile = item.optJSONObject("file");
+            JSONObject itemHead = item.getJSONObject("headline");
+            JSONObject itemVerdict = item.getJSONObject("verdict");
+            writer.paragraph((i + 1) + ". " + (itemFile != null ? itemFile.optString("name") : "image")
+                    + "  —  " + itemVerdict.optString("label")
+                    + "  —  AI " + itemHead.optInt("generated_pct") + "% / Authentic "
+                    + itemHead.optInt("authentic_pct") + "%  —  confidence "
+                    + itemVerdict.optString("confidence"), writer.small, 11, 2);
+        }
+
+        for (int i = 0; i < reports.length(); i++) {
+            writer.newPage();
+            writeReportSection(writer, reports.getJSONObject(i), true);
+        }
+        writer.finish(out);
+    }
+
+    private void writeReportSection(PdfWriter writer, JSONObject report, boolean withTitle) throws Exception {
         JSONObject fileInfo = report.optJSONObject("file");
         JSONObject head = report.getJSONObject("headline");
         JSONObject verdict = report.getJSONObject("verdict");
         JSONObject decay = report.optJSONObject("decay");
 
-        PdfWriter writer = new PdfWriter();
-        writer.paragraph("TrustFrame evidence report", writer.title, 24, 2);
-        writer.paragraph("Written on this device by TrustFrame " + appVersionName()
-                + ", engine " + engineVersionText() + ".", writer.small, 12, 2);
+        if (withTitle) {
+            writer.paragraph("TrustFrame evidence report", writer.title, 24, 2);
+            writer.paragraph("Written on this device by TrustFrame " + appVersionName()
+                    + ", engine " + engineVersionText() + ".", writer.small, 12, 2);
+        }
         writer.paragraph("This is evidence, not a verdict. No layer here can prove an image is authentic.",
                 writer.small, 12, 14);
 
@@ -777,7 +1014,6 @@ public class MainActivity extends Activity {
                 writer.paragraph("· " + limitations.optString(i), writer.small, 11, 1);
             }
         }
-        writer.finish(out);
     }
 
     private class PdfWriter {

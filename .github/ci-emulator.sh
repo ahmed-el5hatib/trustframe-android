@@ -87,7 +87,10 @@ echo "=== write the PDF report on the device ==="
 launch --ez auto_sample true --ez auto_export true || exit 1
 for i in $(seq 1 120); do adb logcat -d -s TrustFrame:* | grep -q PDF_READY && break; sleep 1; done
 sleep 3
-adb exec-out screencap -p > report-pdf.png
+adb exec-out screencap -p > report-top.png
+adb shell input swipe 540 1600 540 700 300
+sleep 2
+adb exec-out screencap -p > report-buttons.png
 adb exec-out run-as com.trustframe.app cat cache/trustframe-report.pdf > report.pdf
 {
   echo "pdf bytes: $(stat -c%s report.pdf)"
@@ -146,6 +149,30 @@ launch --ez auto_sample true || exit 1
 for i in $(seq 1 90); do adb logcat -d -s TrustFrame:* | grep -q REPORT_READY && break; sleep 1; done
 sleep 2
 adb exec-out screencap -p > analyze-rtl.png
+
+echo "=== batch: two different images in one pass ==="
+python3 .github/make-batch-image.py
+adb push batch-b.png /data/local/tmp/batch-b.png > /dev/null
+adb shell run-as com.trustframe.app cp /data/local/tmp/batch-b.png cache/batch-b.png
+adb shell run-as com.trustframe.app cp cache/sample-photo.jpg cache/batch-a.jpg
+launch --es auto_batch_paths "batch-a.jpg;batch-b.png" --ez auto_export true || exit 1
+for i in $(seq 1 200); do adb logcat -d -s TrustFrame:* | grep -q "BATCH_READY" && break; sleep 1; done
+sleep 4
+adb exec-out screencap -p > batch-top.png
+adb shell input swipe 540 1600 540 700 300
+sleep 2
+adb exec-out screencap -p > batch-buttons.png
+adb exec-out run-as com.trustframe.app cat cache/trustframe-batch-report.pdf > batch-report.pdf
+{
+  echo "batch pdf bytes: $(stat -c%s batch-report.pdf)"
+  echo "header: $(head -c 8 batch-report.pdf)"
+  echo "log: $(adb logcat -d -s TrustFrame:* | grep -E 'BATCH_READY|PDF_READY batch' | tail -2)"
+} > batch-check.txt
+cat batch-check.txt
+if [ "$(head -c 4 batch-report.pdf)" != "%PDF" ]; then
+  echo "the batch export is not a PDF"
+  exit 1
+fi
 
 adb logcat -d > full-logcat.txt
 adb logcat -d -s TrustFrame:* TrustFrameTest:* > device-report.txt

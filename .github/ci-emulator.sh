@@ -155,7 +155,7 @@ python3 .github/make-batch-image.py
 adb push batch-b.png /data/local/tmp/batch-b.png > /dev/null
 adb shell run-as com.trustframe.app cp /data/local/tmp/batch-b.png cache/batch-b.png
 adb shell run-as com.trustframe.app cp cache/sample-photo.jpg cache/batch-a.jpg
-launch --es auto_batch_paths "batch-a.jpg;batch-b.png" --ez auto_export true || exit 1
+launch --es auto_batch_paths "batch-a.jpg,batch-b.png" --ez auto_export true || exit 1
 for i in $(seq 1 200); do adb logcat -d -s TrustFrame:* | grep -q "BATCH_READY" && break; sleep 1; done
 sleep 4
 adb exec-out screencap -p > batch-top.png

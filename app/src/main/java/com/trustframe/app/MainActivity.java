@@ -147,7 +147,7 @@ public class MainActivity extends Activity {
             String batchPaths = intent.getStringExtra("auto_batch_paths");
             if (batchPaths != null && batchPaths.length() > 0) {
                 List<File> files = new ArrayList<>();
-                for (String part : batchPaths.split(";")) {
+                for (String part : batchPaths.split("[,;]")) {
                     if (part.trim().length() == 0) {
                         continue;
                     }

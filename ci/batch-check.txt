@@ -1,3 +1,4 @@
-batch pdf bytes: 66
-header: cat: cac
-log: 
+batch pdf bytes: 386043
+header: %PDF-1.4
+log: 12-24 10:51:59.636 10601 10627 I TrustFrame: BATCH_READY count=2 of=2
+12-24 10:51:59.746 10601 10601 I TrustFrame: PDF_READY batch bytes=386043 shared=false uri=content://media/external/downloads/19

@@ -2,56 +2,55 @@ Starting: Intent { cmp=com.trustframe.app/.MainActivity (has extras) }
 Status: ok
 LaunchState: COLD
 Activity: com.trustframe.app/.MainActivity
-TotalTime: 2638
-WaitTime: 2650
+TotalTime: 1790
+WaitTime: 1820
 Complete
 foreground after 1s: --ez auto_sample true
 Starting: Intent { cmp=com.trustframe.app/.MainActivity (has extras) }
 Status: ok
 LaunchState: COLD
 Activity: com.trustframe.app/.MainActivity
-TotalTime: 1426
-WaitTime: 1428
+TotalTime: 1320
+WaitTime: 1322
 Complete
 foreground after 1s: --ez auto_sample true --ez auto_export true
 Starting: Intent { cmp=com.trustframe.app/.MainActivity (has extras) }
 Status: ok
 LaunchState: COLD
 Activity: com.trustframe.app/.MainActivity
-TotalTime: 1139
-WaitTime: 1141
+TotalTime: 994
+WaitTime: 996
 Complete
 foreground after 1s: --es auto_tab sanitize --es auto_sanitize roundtrip
 Starting: Intent { cmp=com.trustframe.app/.MainActivity (has extras) }
 Status: ok
 LaunchState: COLD
 Activity: com.trustframe.app/.MainActivity
-TotalTime: 907
-WaitTime: 909
+TotalTime: 954
+WaitTime: 955
 Complete
 foreground after 1s: --es auto_tab sanitize --ez auto_drawer true
 Starting: Intent { cmp=com.trustframe.app/.MainActivity (has extras) }
 Status: ok
 LaunchState: COLD
 Activity: com.trustframe.app/.MainActivity
-TotalTime: 1375
-WaitTime: 1379
+TotalTime: 1139
+WaitTime: 1146
 Complete
 foreground after 1s: --es auto_tab sanitize --ez auto_drawer true
 Starting: Intent { cmp=com.trustframe.app/.MainActivity (has extras) }
 Status: ok
 LaunchState: COLD
 Activity: com.trustframe.app/.MainActivity
-TotalTime: 1031
-WaitTime: 1032
+TotalTime: 1111
+WaitTime: 1113
 Complete
 foreground after 1s: --ez auto_sample true
 Starting: Intent { cmp=com.trustframe.app/.MainActivity (has extras) }
 Status: ok
 LaunchState: COLD
 Activity: com.trustframe.app/.MainActivity
-TotalTime: 942
-WaitTime: 943
+TotalTime: 1068
+WaitTime: 1070
 Complete
-/system/bin/sh: batch-b.png: inaccessible or not found
-foreground after 1s: --es auto_batch_paths batch-a.jpg;batch-b.png --ez auto_export true
+foreground after 1s: --es auto_batch_paths batch-a.jpg,batch-b.png --ez auto_export true

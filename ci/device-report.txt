@@ -1,7 +1,8 @@
---------- beginning of main
 --------- beginning of system
+--------- beginning of main
 --------- beginning of kernel
-12-24 10:15:39.333  5388  5467 I TrustFrame: REPORT_READY took_ms=3869 bytes=16387
-12-24 10:15:47.262  5814  5841 I TrustFrame: REPORT_READY took_ms=2455 bytes=16387
-12-24 10:15:47.366  5814  5814 I TrustFrame: PDF_READY bytes=377189 shared=false uri=content://media/external/downloads/18
-12-24 10:19:51.908 10545 10570 I TrustFrame: REPORT_READY took_ms=2702 bytes=16387
+12-24 10:47:37.431  5377  5417 I TrustFrame: REPORT_READY took_ms=5918 bytes=16387
+12-24 10:47:46.260  5884  5909 I TrustFrame: REPORT_READY took_ms=3554 bytes=16387
+12-24 10:47:46.384  5884  5884 I TrustFrame: PDF_READY bytes=377190 shared=false uri=content://media/external/downloads/18
+12-24 10:51:59.636 10601 10627 I TrustFrame: BATCH_READY count=2 of=2
+12-24 10:51:59.746 10601 10601 I TrustFrame: PDF_READY batch bytes=386043 shared=false uri=content://media/external/downloads/19

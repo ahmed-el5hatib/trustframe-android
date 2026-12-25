@@ -1451,8 +1451,12 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams sampleParams = uiKit.weight(1f);
         sampleParams.setMargins(uiKit.dp(Ui.S2), 0, 0, 0);
         sample.setOnClickListener(v -> {
-            labSource = sampleFile();
-            setStatus("Sample ready. Pick a transform below.");
+            try {
+                labSource = sampleFile();
+                setStatus("Sample ready. Pick a transform below.");
+            } catch (Throwable error) {
+                setStatus("Could not prepare the sample: " + error);
+            }
         });
         buttons.addView(sample, sampleParams);
         head.addView(buttons);
@@ -1493,7 +1497,15 @@ public class MainActivity extends Activity {
     }
 
     private void runLab(String mode) {
-        File source = labSource != null ? labSource : sampleFile();
+        File source = labSource;
+        if (source == null) {
+            try {
+                source = sampleFile();
+            } catch (Throwable error) {
+                setStatus("Could not prepare the sample: " + error);
+                return;
+            }
+        }
         labSource = source;
         lastLabMode = mode;
         setStatus("Measuring " + modeTitle(mode) + "…");

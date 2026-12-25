@@ -1497,15 +1497,16 @@ public class MainActivity extends Activity {
     }
 
     private void runLab(String mode) {
-        File source = labSource;
-        if (source == null) {
+        File picked = labSource;
+        if (picked == null) {
             try {
-                source = sampleFile();
+                picked = sampleFile();
             } catch (Throwable error) {
                 setStatus("Could not prepare the sample: " + error);
                 return;
             }
         }
+        final File source = picked;
         labSource = source;
         lastLabMode = mode;
         setStatus("Measuring " + modeTitle(mode) + "…");

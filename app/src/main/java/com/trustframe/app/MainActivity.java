@@ -1581,26 +1581,12 @@ public class MainActivity extends Activity {
             note.setPadding(0, uiKit.dp(Ui.S1), 0, 0);
             card.addView(note);
 
-            LinearLayout figures = uiKit.horizontal();
+            LinearLayout figures = uiKit.vertical();
             figures.setPadding(0, uiKit.dp(Ui.S3), 0, 0);
-            LinearLayout beforeColumn = uiKit.vertical();
-            beforeColumn.addView(uiKit.caption("Before"));
-            beforeColumn.addView(uiKit.text(beforeHead.optInt("generated_pct") + "%", 24, Ui.INK, true));
-            beforeColumn.addView(uiKit.text(beforeVerdict.optString("label"), Ui.CAPTION, Ui.MUTED, false));
-            figures.addView(beforeColumn, uiKit.weight(1f));
-
-            LinearLayout afterColumn = uiKit.vertical();
-            afterColumn.setGravity(Gravity.END);
-            TextView afterCap = uiKit.caption("After");
-            afterCap.setGravity(Gravity.END);
-            afterColumn.addView(afterCap);
-            TextView afterNum = uiKit.text(afterHead.optInt("generated_pct") + "%", 24, Ui.INK, true);
-            afterNum.setGravity(Gravity.END);
-            afterColumn.addView(afterNum);
-            TextView afterLabel = uiKit.text(afterVerdict.optString("label"), Ui.CAPTION, Ui.MUTED, false);
-            afterLabel.setGravity(Gravity.END);
-            afterColumn.addView(afterLabel);
-            figures.addView(afterColumn, uiKit.weight(1f));
+            figures.addView(labFigureRow("Before", beforeHead.optInt("generated_pct"),
+                    beforeVerdict.optString("label"), Ui.INK2));
+            figures.addView(labFigureRow("After", afterHead.optInt("generated_pct"),
+                    afterVerdict.optString("label"), Ui.INK));
             card.addView(figures);
 
             int beforeKept = beforeDecay != null ? beforeDecay.optInt("remaining_pct") : -1;
@@ -1671,6 +1657,34 @@ public class MainActivity extends Activity {
             Log.i(TAG, "LAB_LAYOUT_FAILED " + error);
             setStatus("The Lab result could not be drawn: " + error);
         }
+    }
+
+    private LinearLayout labFigureRow(String label, int pct, String verdictLabel, int color) {
+        LinearLayout row = uiKit.horizontal();
+        row.setPadding(0, uiKit.dp(Ui.S1), 0, uiKit.dp(Ui.S1));
+        row.addView(uiKit.caption(label));
+        TextView number = uiKit.text(pct + "%", 20, color, true);
+        number.setPaddingRelative(uiKit.dp(Ui.S3), 0, uiKit.dp(Ui.S3), 0);
+        row.addView(number);
+        TextView verdict = uiKit.text(shortVerdict(verdictLabel), Ui.CAPTION, Ui.MUTED, false);
+        verdict.setSingleLine(true);
+        verdict.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        row.addView(verdict, uiKit.weight(1f));
+        return row;
+    }
+
+    private String shortVerdict(String label) {
+        String lower = label.toLowerCase(Locale.US);
+        if (lower.contains("no evidence")) {
+            return "no evidence of generation";
+        }
+        if (lower.contains("conflicting")) {
+            return "conflicting evidence";
+        }
+        if (lower.contains("strong")) {
+            return "strong evidence of generation";
+        }
+        return label;
     }
 
     private void exportLabPdf(boolean share) {

@@ -174,6 +174,26 @@ if [ "$(head -c 4 batch-report.pdf)" != "%PDF" ]; then
   exit 1
 fi
 
+echo "=== compare two images ==="
+launch --es auto_compare_paths "batch-a.jpg,batch-b.png" --ez auto_export true || exit 1
+for i in $(seq 1 200); do adb logcat -d -s TrustFrame:* | grep -q COMPARE_READY && break; sleep 1; done
+sleep 4
+adb exec-out screencap -p > compare-top.png
+for i in $(seq 1 10); do adb shell input swipe 540 1600 540 600 200; sleep 1; done
+sleep 2
+adb exec-out screencap -p > compare-buttons.png
+adb exec-out run-as com.trustframe.app cat cache/trustframe-comparison.pdf > compare-report.pdf
+{
+  echo "compare pdf bytes: $(stat -c%s compare-report.pdf)"
+  echo "header: $(head -c 8 compare-report.pdf)"
+  echo "log: $(adb logcat -d -s TrustFrame:* | grep -E 'COMPARE_READY|PDF_READY compare' | tail -2)"
+} > compare-check.txt
+cat compare-check.txt
+if [ "$(head -c 4 compare-report.pdf)" != "%PDF" ]; then
+  echo "the comparison export is not a PDF"
+  exit 1
+fi
+
 adb logcat -d > full-logcat.txt
 adb logcat -d -s TrustFrame:* TrustFrameTest:* > device-report.txt
 ls -la *.png *.txt

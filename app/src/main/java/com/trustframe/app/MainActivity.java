@@ -61,6 +61,7 @@ public class MainActivity extends Activity {
     private static final int PICK_IMAGE = 42;
     private static final int PICK_IMAGES = 43;
     private static final int SAVE_COPY = 44;
+    private static final int PICK_COMPARE = 45;
 
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -77,6 +78,7 @@ public class MainActivity extends Activity {
     private LinearLayout reportBody;
     private JSONObject lastReport;
     private JSONArray lastBatch;
+    private JSONArray lastCompare;
     private boolean autoExport;
     private LinearLayout batchResults;
     private LinearLayout fileList;
@@ -161,6 +163,25 @@ public class MainActivity extends Activity {
                 }
                 if (files.size() > 1) {
                     runBatch(files);
+                }
+            }
+            String comparePaths = intent.getStringExtra("auto_compare_paths");
+            if (comparePaths != null && comparePaths.length() > 0) {
+                List<File> files = new ArrayList<>();
+                for (String part : comparePaths.split("[,;]")) {
+                    if (part.trim().length() == 0) {
+                        continue;
+                    }
+                    File file = new File(part.trim());
+                    if (!file.isAbsolute()) {
+                        file = new File(getCacheDir(), part.trim());
+                    }
+                    if (file.exists()) {
+                        files.add(file);
+                    }
+                }
+                if (files.size() == 2) {
+                    runCompare(files);
                 }
             }
             if (intent.getBooleanExtra("auto_sample", false)) {
@@ -402,6 +423,18 @@ public class MainActivity extends Activity {
         actions.addView(sample, sampleParams);
         screen.addView(actions);
 
+        TextView compare = uiKit.button("Compare two images", false);
+        LinearLayout.LayoutParams compareParams = uiKit.fill();
+        compareParams.setMargins(0, uiKit.dp(Ui.S2), 0, 0);
+        compare.setOnClickListener(v -> {
+            Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.setType("image/*");
+            intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+            startActivityForResult(intent, PICK_COMPARE);
+        });
+        screen.addView(compare, compareParams);
+
         reportBody = uiKit.vertical();
         screen.addView(reportBody);
         return screen;
@@ -439,6 +472,34 @@ public class MainActivity extends Activity {
         }
         if (requestCode == SAVE_COPY) {
             writeCopyTo(data.getData());
+            return;
+        }
+        if (requestCode == PICK_COMPARE) {
+            List<Uri> pair = new ArrayList<>();
+            if (data.getClipData() != null) {
+                for (int i = 0; i < data.getClipData().getItemCount() && pair.size() < 2; i++) {
+                    pair.add(data.getClipData().getItemAt(i).getUri());
+                }
+            } else if (data.getData() != null) {
+                pair.add(data.getData());
+            }
+            if (pair.size() < 2) {
+                setStatus("Pick exactly two images to compare.");
+                return;
+            }
+            final List<Uri> uris = pair;
+            setStatus("Reading both files…");
+            worker.execute(() -> {
+                try {
+                    List<File> files = new ArrayList<>();
+                    for (Uri uri : uris) {
+                        files.add(copyToCache(uri));
+                    }
+                    runCompare(files);
+                } catch (Throwable error) {
+                    ui.post(() -> setStatus("Could not read those files: " + error));
+                }
+            });
             return;
         }
         if (requestCode != PICK_IMAGE) {
@@ -608,6 +669,159 @@ public class MainActivity extends Activity {
         });
         card.addView(open, openParams);
         return card;
+    }
+
+    private void runCompare(List<File> files) {
+        setStatus("Analysing both images…");
+        worker.execute(() -> {
+            JSONArray reports = new JSONArray();
+            for (File file : files) {
+                try {
+                    File artifacts = new File(getCacheDir(), "artifacts");
+                    if (!artifacts.exists() && !artifacts.mkdirs()) {
+                        throw new IllegalStateException("could not create " + artifacts);
+                    }
+                    PyObject runner = Python.getInstance().getModule("runner");
+                    String json = runner.callAttr("analyze_json", file.getAbsolutePath(),
+                            artifacts.getAbsolutePath()).toString();
+                    reports.put(new JSONObject(json));
+                } catch (Throwable error) {
+                    Log.i(TAG, "COMPARE_ITEM_FAILED " + file.getName() + " " + error);
+                }
+            }
+            Log.i(TAG, "COMPARE_READY count=" + reports.length() + " of=" + files.size());
+            final JSONArray result = reports;
+            ui.post(() -> {
+                if (result.length() < 2) {
+                    setStatus("Both images have to analyse before they can be compared.");
+                    return;
+                }
+                lastCompare = result;
+                renderCompare(result);
+                if (autoExport) {
+                    exportComparePdf(false);
+                }
+            });
+        });
+    }
+
+    private String compareSentence(JSONArray pair) {
+        try {
+            JSONObject first = pair.getJSONObject(0);
+            JSONObject second = pair.getJSONObject(1);
+            String firstName = first.optJSONObject("file") != null
+                    ? first.optJSONObject("file").optString("name") : "the first image";
+            String secondName = second.optJSONObject("file") != null
+                    ? second.optJSONObject("file").optString("name") : "the second image";
+            int firstPct = first.getJSONObject("headline").optInt("generated_pct");
+            int secondPct = second.getJSONObject("headline").optInt("generated_pct");
+            if (Math.abs(firstPct - secondPct) < 10) {
+                return "The two sit within 10 points of each other (AI-generated " + firstPct
+                        + "% and " + secondPct + "%), so this evidence does not separate them.";
+            }
+            boolean firstHigher = firstPct > secondPct;
+            return (firstHigher ? firstName : secondName) + " carries the stronger evidence of generation ("
+                    + (firstHigher ? firstPct : secondPct) + "% against "
+                    + (firstHigher ? secondPct : firstPct) + "%). That is a difference in evidence, not a verdict on the other image.";
+        } catch (Throwable error) {
+            return "The two reports are shown one after the other.";
+        }
+    }
+
+    private void renderCompare(JSONArray pair) {
+        reportBody.removeAllViews();
+
+        LinearLayout head = uiKit.card();
+        head.addView(uiKit.sectionTitle("Two images, side by side"));
+        TextView note = uiKit.text(compareSentence(pair), Ui.SECONDARY, Ui.INK2, false);
+        note.setPadding(0, uiKit.dp(Ui.S1), 0, 0);
+        head.addView(note);
+        reportBody.addView(head);
+
+        for (int i = 0; i < pair.length(); i++) {
+            try {
+                reportBody.addView(batchCard(pair.getJSONObject(i)));
+            } catch (Throwable error) {
+                Log.i(TAG, "COMPARE_CARD_FAILED " + error);
+            }
+        }
+
+        LinearLayout take = uiKit.card();
+        take.addView(uiKit.sectionTitle("Take the comparison with you"));
+        TextView takeNote = uiKit.text(
+                "One PDF with both images and the comparison. Written on this device. Nothing is uploaded.",
+                Ui.SECONDARY, Ui.INK2, false);
+        takeNote.setPadding(0, uiKit.dp(Ui.S1), 0, 0);
+        take.addView(takeNote);
+        LinearLayout buttons = uiKit.horizontal();
+        buttons.setPadding(0, uiKit.dp(Ui.S3), 0, 0);
+        TextView save = uiKit.button("Save PDF", false);
+        save.setOnClickListener(v -> exportComparePdf(false));
+        buttons.addView(save, uiKit.weight(1f));
+        TextView share = uiKit.button("Share PDF", true);
+        LinearLayout.LayoutParams shareParams = uiKit.weight(1f);
+        shareParams.setMargins(uiKit.dp(Ui.S2), 0, 0, 0);
+        share.setOnClickListener(v -> exportComparePdf(true));
+        buttons.addView(share, shareParams);
+        take.addView(buttons);
+        reportBody.addView(take);
+
+        setStatus("Comparison ready. Nothing left this device.");
+    }
+
+    private void exportComparePdf(boolean share) {
+        if (lastCompare == null || lastCompare.length() < 2) {
+            return;
+        }
+        try {
+            File pdf = new File(getCacheDir(), "trustframe-comparison.pdf");
+            writeComparePdf(lastCompare, pdf);
+            Uri uri = publishPdf(pdf, "trustframe-comparison.pdf");
+            Log.i(TAG, "PDF_READY compare bytes=" + pdf.length() + " shared=" + share + " uri=" + uri);
+            if (share && uri != null) {
+                Intent send = new Intent(Intent.ACTION_SEND);
+                send.setType("application/pdf");
+                send.putExtra(Intent.EXTRA_STREAM, uri);
+                send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                startActivity(Intent.createChooser(send, "Share the comparison"));
+            } else if (uri != null) {
+                setStatus("Saved to Downloads/TrustFrame as trustframe-comparison.pdf.");
+            } else {
+                setStatus("Saved inside the app's own folder: " + pdf.getAbsolutePath());
+            }
+        } catch (Throwable error) {
+            Log.i(TAG, "PDF_FAILED " + error);
+            setStatus("The comparison PDF could not be written: " + error);
+        }
+    }
+
+    private void writeComparePdf(JSONArray pair, File out) throws Exception {
+        PdfWriter writer = new PdfWriter();
+        writer.paragraph("TrustFrame comparison", writer.title, 24, 2);
+        writer.paragraph("Written on this device by TrustFrame " + appVersionName()
+                + ", engine " + engineVersionText() + ".", writer.small, 12, 2);
+        writer.paragraph("Two images analysed separately, shown next to each other. Evidence, not a verdict.",
+                writer.small, 12, 12);
+        writer.paragraph(compareSentence(pair), writer.body, 12, 14);
+
+        for (int i = 0; i < pair.length(); i++) {
+            JSONObject item = pair.getJSONObject(i);
+            JSONObject itemFile = item.optJSONObject("file");
+            JSONObject itemHead = item.getJSONObject("headline");
+            JSONObject itemVerdict = item.getJSONObject("verdict");
+            writer.paragraph((i == 0 ? "A. " : "B. ")
+                    + (itemFile != null ? itemFile.optString("name") : "image")
+                    + "  —  " + itemVerdict.optString("label")
+                    + "  —  AI " + itemHead.optInt("generated_pct") + "% / Authentic "
+                    + itemHead.optInt("authentic_pct") + "%  —  confidence "
+                    + itemVerdict.optString("confidence"), writer.body, 12, 3);
+        }
+
+        for (int i = 0; i < pair.length(); i++) {
+            writer.newPage();
+            writeReportSection(writer, pair.getJSONObject(i), true);
+        }
+        writer.finish(out);
     }
 
     private void runReport(File file) {

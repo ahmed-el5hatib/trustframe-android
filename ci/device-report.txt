@@ -1,13 +1,13 @@
 --------- beginning of main
 --------- beginning of system
 --------- beginning of kernel
-12-25 11:45:22.069  5500  5535 I TrustFrame: REPORT_READY took_ms=2488 bytes=16387
-12-25 11:45:29.274  5762  5788 I TrustFrame: REPORT_READY took_ms=2355 bytes=16387
-12-25 11:45:29.375  5762  5762 I TrustFrame: PDF_READY bytes=377189 shared=false uri=content://media/external/downloads/18
-12-25 11:49:51.875 10545 10570 I TrustFrame: REPORT_READY took_ms=2307 bytes=16387
-12-25 11:49:56.388 10602 10627 I TrustFrame: BATCH_READY count=2 of=2
-12-25 11:49:56.469 10602 10602 I TrustFrame: PDF_READY batch bytes=386038 shared=false uri=content://media/external/downloads/19
-12-25 11:50:25.245 10981 11006 I TrustFrame: COMPARE_READY count=2 of=2
-12-25 11:50:25.312 10981 10981 I TrustFrame: PDF_READY compare bytes=386330 shared=false uri=content://media/external/downloads/20
-12-25 11:51:03.600 11188 11213 I TrustFrame: LAB_READY mode=roundtrip before_ai=30 after_ai=30
-12-25 11:51:03.678 11188 11188 I TrustFrame: PDF_READY lab bytes=731061 shared=false uri=content://media/external/downloads/21
+12-25 12:01:14.969  5555  5584 I TrustFrame: REPORT_READY took_ms=2777 bytes=16387
+12-25 12:01:22.061  5670  5695 I TrustFrame: REPORT_READY took_ms=2589 bytes=16387
+12-25 12:01:22.166  5670  5670 I TrustFrame: PDF_READY bytes=377189 shared=false uri=content://media/external/downloads/18
+12-25 12:05:47.839 10648 10673 I TrustFrame: REPORT_READY took_ms=2569 bytes=16387
+12-25 12:05:52.411 10705 10729 I TrustFrame: BATCH_READY count=2 of=2
+12-25 12:05:52.514 10705 10705 I TrustFrame: PDF_READY batch bytes=386038 shared=false uri=content://media/external/downloads/19
+12-25 12:06:21.552 11086 11112 I TrustFrame: COMPARE_READY count=2 of=2
+12-25 12:06:21.632 11086 11086 I TrustFrame: PDF_READY compare bytes=386330 shared=false uri=content://media/external/downloads/20
+12-25 12:07:02.441 11294 11319 I TrustFrame: LAB_READY mode=roundtrip before_ai=30 after_ai=30
+12-25 12:07:02.538 11294 11294 I TrustFrame: PDF_READY lab bytes=731061 shared=false uri=content://media/external/downloads/21

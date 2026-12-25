@@ -1,4 +1,4 @@
 lab pdf bytes: 731061
 header: %PDF-1.4
-log: 12-25 12:07:02.441 11294 11319 I TrustFrame: LAB_READY mode=roundtrip before_ai=30 after_ai=30
-12-25 12:07:02.538 11294 11294 I TrustFrame: PDF_READY lab bytes=731061 shared=false uri=content://media/external/downloads/21
+log: 12-25 13:08:09.352 11846 11871 I TrustFrame: LAB_READY mode=roundtrip before_ai=30 after_ai=30
+12-25 13:08:09.471 11846 11846 I TrustFrame: PDF_READY lab bytes=731061 shared=false uri=content://media/external/downloads/21

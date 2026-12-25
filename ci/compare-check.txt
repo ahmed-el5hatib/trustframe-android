@@ -1,4 +1,4 @@
 compare pdf bytes: 386330
 header: %PDF-1.4
-log: 12-25 12:06:21.552 11086 11112 I TrustFrame: COMPARE_READY count=2 of=2
-12-25 12:06:21.632 11086 11086 I TrustFrame: PDF_READY compare bytes=386330 shared=false uri=content://media/external/downloads/20
+log: 12-25 13:07:24.391 11639 11664 I TrustFrame: COMPARE_READY count=2 of=2
+12-25 13:07:24.489 11639 11639 I TrustFrame: PDF_READY compare bytes=386330 shared=false uri=content://media/external/downloads/20

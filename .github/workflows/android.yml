@@ -277,8 +277,8 @@ jobs:
           for p in analyze.png analyze-layers.png sanitize-tab.png sanitize-download.png drawer.png drawer-rtl.png sanitize-rtl.png analyze-rtl.png report-top.png report-buttons.png report.pdf batch-top.png batch-buttons.png batch-report.pdf compare-top.png compare-buttons.png compare-report.pdf lab-top.png lab-buttons.png lab-report.pdf; do
             cp "$p" ci/ 2>/dev/null || true
           done
-          git config user.name "trustframe-ci"
-          git config user.email "ci@users.noreply.github.com"
+          git config user.name "Ahmed El-khatib"
+          git config user.email "ahmed_mahmoud_post@fci.sohag.edu.eg"
           git add ci
           git commit -m "ci: device screenshot and report from ${GITHUB_SHA::7}" || true
           git push origin HEAD:main

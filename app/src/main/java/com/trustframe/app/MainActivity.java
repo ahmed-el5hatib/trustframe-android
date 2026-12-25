@@ -715,14 +715,33 @@ public class MainActivity extends Activity {
                     ? second.optJSONObject("file").optString("name") : "the second image";
             int firstPct = first.getJSONObject("headline").optInt("generated_pct");
             int secondPct = second.getJSONObject("headline").optInt("generated_pct");
-            if (Math.abs(firstPct - secondPct) < 10) {
-                return "The two sit within 10 points of each other (AI-generated " + firstPct
-                        + "% and " + secondPct + "%), so this evidence does not separate them.";
+            String firstLabel = first.getJSONObject("verdict").optString("label");
+            String secondLabel = second.getJSONObject("verdict").optString("label");
+            boolean firstStrong = firstLabel.toLowerCase().contains("strong evidence");
+            boolean secondStrong = secondLabel.toLowerCase().contains("strong evidence");
+
+            if (firstStrong && !secondStrong) {
+                return firstName + " shows strong evidence of generation; " + secondName
+                        + " does not. The likelihood figures are " + firstPct + "% against "
+                        + secondPct + "%, and that gap is the whole of the difference between them.";
             }
-            boolean firstHigher = firstPct > secondPct;
-            return (firstHigher ? firstName : secondName) + " carries the stronger evidence of generation ("
-                    + (firstHigher ? firstPct : secondPct) + "% against "
-                    + (firstHigher ? secondPct : firstPct) + "%). That is a difference in evidence, not a verdict on the other image.";
+            if (secondStrong && !firstStrong) {
+                return secondName + " shows strong evidence of generation; " + firstName
+                        + " does not. The likelihood figures are " + secondPct + "% against "
+                        + firstPct + "%, and that gap is the whole of the difference between them.";
+            }
+            if (firstLabel.equalsIgnoreCase(secondLabel)) {
+                String same = "Both verdicts are the same: " + firstLabel.toLowerCase() + ".";
+                if (Math.abs(firstPct - secondPct) < 10) {
+                    return same + " Their likelihood figures, " + firstPct + "% and " + secondPct
+                            + "%, sit within 10 points, so this evidence does not separate them.";
+                }
+                return same + " Their likelihood figures differ, " + firstPct + "% against "
+                        + secondPct + "%, but a difference in figures at the same verdict is not a separation either way.";
+            }
+            return "The two verdicts differ: " + firstName + " is \"" + firstLabel + "\" and "
+                    + secondName + " is \"" + secondLabel + "\", with likelihood figures of "
+                    + firstPct + "% and " + secondPct + "%.";
         } catch (Throwable error) {
             return "The two reports are shown one after the other.";
         }

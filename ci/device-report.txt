@@ -1,11 +1,13 @@
---------- beginning of kernel
 --------- beginning of main
+--------- beginning of kernel
 --------- beginning of system
-12-25 11:07:23.086  5377  5424 I TrustFrame: REPORT_READY took_ms=4454 bytes=16387
-12-25 11:07:30.326  5841  5866 I TrustFrame: REPORT_READY took_ms=2656 bytes=16387
-12-25 11:07:30.429  5841  5841 I TrustFrame: PDF_READY bytes=377189 shared=false uri=content://media/external/downloads/18
-12-25 11:11:56.283 10663 10687 I TrustFrame: REPORT_READY took_ms=2687 bytes=16387
-12-25 11:12:00.725 10720 10745 I TrustFrame: BATCH_READY count=2 of=2
-12-25 11:12:00.850 10720 10720 I TrustFrame: PDF_READY batch bytes=386039 shared=false uri=content://media/external/downloads/19
-12-25 11:12:29.757 11080 11104 I TrustFrame: COMPARE_READY count=2 of=2
-12-25 11:12:29.844 11080 11080 I TrustFrame: PDF_READY compare bytes=386332 shared=false uri=content://media/external/downloads/20
+12-25 11:31:59.270  5562  5589 I TrustFrame: REPORT_READY took_ms=4631 bytes=16387
+12-25 11:32:06.369  5826  5854 I TrustFrame: REPORT_READY took_ms=2551 bytes=16387
+12-25 11:32:06.473  5826  5826 I TrustFrame: PDF_READY bytes=377189 shared=false uri=content://media/external/downloads/18
+12-25 11:36:30.599 10849 10875 I TrustFrame: REPORT_READY took_ms=2541 bytes=16387
+12-25 11:36:35.373 10907 10931 I TrustFrame: BATCH_READY count=2 of=2
+12-25 11:36:35.486 10907 10907 I TrustFrame: PDF_READY batch bytes=386038 shared=false uri=content://media/external/downloads/19
+12-25 11:37:04.505 11248 11273 I TrustFrame: COMPARE_READY count=2 of=2
+12-25 11:37:04.591 11248 11248 I TrustFrame: PDF_READY compare bytes=386330 shared=false uri=content://media/external/downloads/20
+12-25 11:37:46.165 11458 11484 I TrustFrame: LAB_READY mode=roundtrip before_ai=30 after_ai=30
+12-25 11:37:46.260 11458 11458 I TrustFrame: PDF_READY lab bytes=731061 shared=false uri=content://media/external/downloads/21

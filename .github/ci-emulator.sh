@@ -194,6 +194,26 @@ if [ "$(head -c 4 compare-report.pdf)" != "%PDF" ]; then
   exit 1
 fi
 
+echo "=== lab: one transform, measured ==="
+launch --es auto_lab_mode roundtrip --ez auto_export true || exit 1
+for i in $(seq 1 240); do adb logcat -d -s TrustFrame:* | grep -q LAB_READY && break; sleep 1; done
+sleep 4
+adb exec-out screencap -p > lab-top.png
+for i in $(seq 1 12); do adb shell input swipe 540 1600 540 600 200; sleep 1; done
+sleep 2
+adb exec-out screencap -p > lab-buttons.png
+adb exec-out run-as com.trustframe.app cat cache/trustframe-lab.pdf > lab-report.pdf
+{
+  echo "lab pdf bytes: $(stat -c%s lab-report.pdf)"
+  echo "header: $(head -c 8 lab-report.pdf)"
+  echo "log: $(adb logcat -d -s TrustFrame:* | grep -E 'LAB_READY|PDF_READY lab' | tail -2)"
+} > lab-check.txt
+cat lab-check.txt
+if [ "$(head -c 4 lab-report.pdf)" != "%PDF" ]; then
+  echo "the lab export is not a PDF"
+  exit 1
+fi
+
 adb logcat -d > full-logcat.txt
 adb logcat -d -s TrustFrame:* TrustFrameTest:* > device-report.txt
 ls -la *.png *.txt

@@ -62,6 +62,7 @@ public class MainActivity extends Activity {
     private static final int PICK_IMAGES = 43;
     private static final int SAVE_COPY = 44;
     private static final int PICK_COMPARE = 45;
+    private static final int PICK_LAB = 46;
 
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -73,12 +74,18 @@ public class MainActivity extends Activity {
     private TextView drawerEngineLine;
     private LinearLayout analyzeScreen;
     private LinearLayout sanitizeScreen;
+    private LinearLayout labScreen;
     private LinearLayout settingsScreen;
     private LinearLayout aboutScreen;
     private LinearLayout reportBody;
     private JSONObject lastReport;
     private JSONArray lastBatch;
     private JSONArray lastCompare;
+    private LinearLayout labBody;
+    private File labSource;
+    private JSONObject lastLabBefore;
+    private JSONObject lastLabAfter;
+    private String lastLabMode;
     private boolean autoExport;
     private LinearLayout batchResults;
     private LinearLayout fileList;
@@ -165,6 +172,14 @@ public class MainActivity extends Activity {
                     runBatch(files);
                 }
             }
+            String labMode = intent.getStringExtra("auto_lab_mode");
+            if (labMode != null && labMode.length() > 0) {
+                ui.postDelayed(() -> {
+                    selectTab("lab");
+                    refreshNavRows();
+                    runLab(labMode);
+                }, 800);
+            }
             String comparePaths = intent.getStringExtra("auto_compare_paths");
             if (comparePaths != null && comparePaths.length() > 0) {
                 List<File> files = new ArrayList<>();
@@ -238,10 +253,12 @@ public class MainActivity extends Activity {
 
         analyzeScreen = buildAnalyzeScreen();
         sanitizeScreen = buildSanitizeScreen();
+        labScreen = buildLabScreen();
         settingsScreen = buildSettingsScreen();
         aboutScreen = buildAboutScreen();
         content.addView(analyzeScreen);
         content.addView(sanitizeScreen);
+        content.addView(labScreen);
         content.addView(settingsScreen);
         content.addView(aboutScreen);
         scroll.addView(content);
@@ -290,6 +307,7 @@ public class MainActivity extends Activity {
         activeTab = tab;
         analyzeScreen.setVisibility("analyze".equals(tab) ? View.VISIBLE : View.GONE);
         sanitizeScreen.setVisibility("sanitize".equals(tab) ? View.VISIBLE : View.GONE);
+        labScreen.setVisibility("lab".equals(tab) ? View.VISIBLE : View.GONE);
         settingsScreen.setVisibility("settings".equals(tab) ? View.VISIBLE : View.GONE);
         aboutScreen.setVisibility("about".equals(tab) ? View.VISIBLE : View.GONE);
         closeDrawer();
@@ -316,6 +334,7 @@ public class MainActivity extends Activity {
 
         panel.addView(navRow("Analyze an image", R.drawable.ic_analyze, "analyze"));
         panel.addView(navRow("Sanitize images", R.drawable.ic_sanitize, "sanitize"));
+        panel.addView(navRow("Detector Lab", R.drawable.ic_lab, "lab"));
 
         View spacer = new View(this);
         panel.addView(spacer, new LinearLayout.LayoutParams(
@@ -472,6 +491,25 @@ public class MainActivity extends Activity {
         }
         if (requestCode == SAVE_COPY) {
             writeCopyTo(data.getData());
+            return;
+        }
+        if (requestCode == PICK_LAB) {
+            if (data.getData() == null) {
+                return;
+            }
+            final Uri uri = data.getData();
+            setStatus("Reading the file…");
+            worker.execute(() -> {
+                try {
+                    File file = copyToCache(uri);
+                    ui.post(() -> {
+                        labSource = file;
+                        setStatus("Ready: " + file.getName() + ". Pick a transform below.");
+                    });
+                } catch (Throwable error) {
+                    ui.post(() -> setStatus("Could not read that file: " + error));
+                }
+            });
             return;
         }
         if (requestCode == PICK_COMPARE) {
@@ -1382,6 +1420,319 @@ public class MainActivity extends Activity {
             card.addView(row);
         }
         return card;
+    }
+
+    // ---------------------------------------------------------------- lab
+
+    private LinearLayout buildLabScreen() {
+        LinearLayout screen = uiKit.vertical();
+
+        LinearLayout head = uiKit.card();
+        head.addView(uiKit.sectionTitle("Detector Lab"));
+        TextView intro = uiKit.text(
+                "Take one image, apply a single transform, and see what happens to the evidence. "
+                        + "The set of transforms is fixed: this measures what a transform does, it does not "
+                        + "search for the version that hides best.",
+                Ui.SECONDARY, Ui.INK2, false);
+        intro.setPadding(0, uiKit.dp(Ui.S1), 0, 0);
+        head.addView(intro);
+
+        LinearLayout buttons = uiKit.horizontal();
+        buttons.setPadding(0, uiKit.dp(Ui.S3), 0, 0);
+        TextView pick = uiKit.button("Pick an image", false);
+        pick.setOnClickListener(v -> {
+            Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.setType("image/*");
+            startActivityForResult(intent, PICK_LAB);
+        });
+        buttons.addView(pick, uiKit.weight(1f));
+        TextView sample = uiKit.button("Use sample", true);
+        LinearLayout.LayoutParams sampleParams = uiKit.weight(1f);
+        sampleParams.setMargins(uiKit.dp(Ui.S2), 0, 0, 0);
+        sample.setOnClickListener(v -> {
+            labSource = sampleFile();
+            setStatus("Sample ready. Pick a transform below.");
+        });
+        buttons.addView(sample, sampleParams);
+        head.addView(buttons);
+
+        TextView chosen = uiKit.text("No image chosen yet. The sample is used if you pick a transform first.",
+                Ui.CAPTION, Ui.MUTED, false);
+        chosen.setPadding(0, uiKit.dp(Ui.S2), 0, 0);
+        head.addView(chosen);
+        screen.addView(head);
+
+        LinearLayout transforms = uiKit.card();
+        transforms.addView(uiKit.sectionTitle("Transform"));
+        for (int i = 0; i < modeIds.length; i++) {
+            final String mode = modeIds[i];
+            LinearLayout row = uiKit.horizontal();
+            row.setMinimumHeight(uiKit.dp(52));
+            row.setPadding(0, uiKit.dp(Ui.S2), 0, uiKit.dp(Ui.S2));
+            LinearLayout body = uiKit.vertical();
+            body.addView(uiKit.text(modeTitles[i], Ui.BODY, Ui.INK, true));
+            TextView detail = uiKit.text(modeDetail[i], Ui.CAPTION, Ui.MUTED, false);
+            detail.setPadding(0, uiKit.dp(1), 0, 0);
+            body.addView(detail);
+            row.addView(body, uiKit.weight(1f));
+            TextView run = uiKit.button("Measure", false);
+            row.addView(run);
+            run.setOnClickListener(v -> runLab(mode));
+            row.setOnClickListener(v -> runLab(mode));
+            transforms.addView(row);
+            if (i < modeIds.length - 1) {
+                transforms.addView(uiKit.divider());
+            }
+        }
+        screen.addView(transforms);
+
+        labBody = uiKit.vertical();
+        screen.addView(labBody);
+        return screen;
+    }
+
+    private void runLab(String mode) {
+        File source = labSource != null ? labSource : sampleFile();
+        labSource = source;
+        lastLabMode = mode;
+        setStatus("Measuring " + modeTitle(mode) + "…");
+        worker.execute(() -> {
+            try {
+                File artifacts = new File(getCacheDir(), "artifacts");
+                if (!artifacts.exists() && !artifacts.mkdirs()) {
+                    throw new IllegalStateException("could not create " + artifacts);
+                }
+                PyObject runner = Python.getInstance().getModule("runner");
+                JSONObject before = new JSONObject(runner.callAttr("analyze_json",
+                        source.getAbsolutePath(), artifacts.getAbsolutePath()).toString());
+
+                File outDir = new File(getCacheDir(), "lab");
+                if (!outDir.exists() && !outDir.mkdirs()) {
+                    throw new IllegalStateException("could not create " + outDir);
+                }
+                JSONObject sanitized = new JSONObject(runner.callAttr("sanitize_json",
+                        source.getAbsolutePath(), outDir.getAbsolutePath(), mode).toString());
+                File produced = new File(sanitized.optString("output"));
+                if (!produced.exists()) {
+                    throw new IllegalStateException("the transform produced no file");
+                }
+                JSONObject after = new JSONObject(runner.callAttr("analyze_json",
+                        produced.getAbsolutePath(), artifacts.getAbsolutePath()).toString());
+
+                Log.i(TAG, "LAB_READY mode=" + mode + " before_ai="
+                        + before.getJSONObject("headline").optInt("generated_pct") + " after_ai="
+                        + after.getJSONObject("headline").optInt("generated_pct"));
+                final JSONObject beforeFinal = before;
+                final JSONObject afterFinal = after;
+                ui.post(() -> {
+                    lastLabBefore = beforeFinal;
+                    lastLabAfter = afterFinal;
+                    renderLab(beforeFinal, afterFinal, mode);
+                    if (autoExport) {
+                        exportLabPdf(false);
+                    }
+                });
+            } catch (Throwable error) {
+                Log.i(TAG, "LAB_FAILED " + error);
+                final String message = String.valueOf(error);
+                ui.post(() -> setStatus("The Lab could not measure that: " + message));
+            }
+        });
+    }
+
+    private String modeTitle(String mode) {
+        for (int i = 0; i < modeIds.length; i++) {
+            if (modeIds[i].equals(mode)) {
+                return modeTitles[i];
+            }
+        }
+        return mode;
+    }
+
+    private void renderLab(JSONObject before, JSONObject after, String mode) {
+        labBody.removeAllViews();
+        try {
+            JSONObject beforeHead = before.getJSONObject("headline");
+            JSONObject afterHead = after.getJSONObject("headline");
+            JSONObject beforeVerdict = before.getJSONObject("verdict");
+            JSONObject afterVerdict = after.getJSONObject("verdict");
+            JSONObject beforeDecay = before.optJSONObject("decay");
+            JSONObject afterDecay = after.optJSONObject("decay");
+
+            LinearLayout card = uiKit.card();
+            card.addView(uiKit.sectionTitle("After " + modeTitle(mode).toLowerCase(Locale.US)));
+            TextView note = uiKit.text(
+                    "One fixed transform, measured twice. This is what it did to the evidence, not a way to hide anything.",
+                    Ui.SECONDARY, Ui.INK2, false);
+            note.setPadding(0, uiKit.dp(Ui.S1), 0, 0);
+            card.addView(note);
+
+            LinearLayout figures = uiKit.horizontal();
+            figures.setPadding(0, uiKit.dp(Ui.S3), 0, 0);
+            LinearLayout beforeColumn = uiKit.vertical();
+            beforeColumn.addView(uiKit.caption("Before"));
+            beforeColumn.addView(uiKit.text(beforeHead.optInt("generated_pct") + "%", 24, Ui.INK, true));
+            beforeColumn.addView(uiKit.text(beforeVerdict.optString("label"), Ui.CAPTION, Ui.MUTED, false));
+            figures.addView(beforeColumn, uiKit.weight(1f));
+
+            LinearLayout afterColumn = uiKit.vertical();
+            afterColumn.setGravity(Gravity.END);
+            TextView afterCap = uiKit.caption("After");
+            afterCap.setGravity(Gravity.END);
+            afterColumn.addView(afterCap);
+            TextView afterNum = uiKit.text(afterHead.optInt("generated_pct") + "%", 24, Ui.INK, true);
+            afterNum.setGravity(Gravity.END);
+            afterColumn.addView(afterNum);
+            TextView afterLabel = uiKit.text(afterVerdict.optString("label"), Ui.CAPTION, Ui.MUTED, false);
+            afterLabel.setGravity(Gravity.END);
+            afterColumn.addView(afterLabel);
+            figures.addView(afterColumn, uiKit.weight(1f));
+            card.addView(figures);
+
+            int beforeKept = beforeDecay != null ? beforeDecay.optInt("remaining_pct") : -1;
+            int afterKept = afterDecay != null ? afterDecay.optInt("remaining_pct") : -1;
+            if (beforeKept >= 0 && afterKept >= 0) {
+                TextView decayLine = uiKit.text("Evidence still intact: " + beforeKept + "% → " + afterKept + "%",
+                        Ui.SECONDARY, Ui.INK2, false);
+                decayLine.setPadding(0, uiKit.dp(Ui.S2), 0, 0);
+                card.addView(decayLine);
+            }
+            labBody.addView(card);
+
+            LinearLayout table = uiKit.card();
+            table.addView(uiKit.sectionTitle("Layer by layer"));
+            JSONArray beforeLayers = before.optJSONArray("layers");
+            JSONArray afterLayers = after.optJSONArray("layers");
+            for (int i = 0; beforeLayers != null && i < beforeLayers.length(); i++) {
+                JSONObject layerBefore = beforeLayers.getJSONObject(i);
+                JSONObject layerAfter = afterLayers != null && i < afterLayers.length()
+                        ? afterLayers.getJSONObject(i) : null;
+                int scoreBefore = layerBefore.has("score") && !layerBefore.isNull("score")
+                        ? layerBefore.optInt("score") : -1;
+                int scoreAfter = layerAfter != null && layerAfter.has("score") && !layerAfter.isNull("score")
+                        ? layerAfter.optInt("score") : -1;
+
+                LinearLayout row = uiKit.horizontal();
+                row.setPadding(0, uiKit.dp(Ui.S2), 0, uiKit.dp(Ui.S2));
+                TextView name = uiKit.text(layerBefore.optString("name"), Ui.SECONDARY, Ui.INK, false);
+                row.addView(name, uiKit.weight(1f));
+                String beforeText = scoreBefore < 0 ? "not scored" : scoreBefore + " / 100";
+                String afterText = scoreAfter < 0 ? "not scored" : scoreAfter + " / 100";
+                String delta = "";
+                if (scoreBefore >= 0 && scoreAfter >= 0 && scoreAfter != scoreBefore) {
+                    delta = "  (" + (scoreAfter > scoreBefore ? "+" : "") + (scoreAfter - scoreBefore) + ")";
+                }
+                TextView values = uiKit.text(beforeText + "  →  " + afterText + delta, Ui.CAPTION,
+                        scoreBefore >= 0 && scoreAfter > scoreBefore ? Ui.RED : Ui.INK2, false);
+                row.addView(values);
+                table.addView(row);
+                if (beforeLayers != null && i < beforeLayers.length() - 1) {
+                    table.addView(uiKit.divider());
+                }
+            }
+            labBody.addView(table);
+
+            LinearLayout take = uiKit.card();
+            take.addView(uiKit.sectionTitle("Take the measurement with you"));
+            TextView takeNote = uiKit.text(
+                    "A PDF with the before and after for every layer. Written on this device.",
+                    Ui.SECONDARY, Ui.INK2, false);
+            takeNote.setPadding(0, uiKit.dp(Ui.S1), 0, 0);
+            take.addView(takeNote);
+            LinearLayout takeButtons = uiKit.horizontal();
+            takeButtons.setPadding(0, uiKit.dp(Ui.S3), 0, 0);
+            TextView save = uiKit.button("Save PDF", false);
+            save.setOnClickListener(v -> exportLabPdf(false));
+            takeButtons.addView(save, uiKit.weight(1f));
+            TextView share = uiKit.button("Share PDF", true);
+            LinearLayout.LayoutParams shareParams = uiKit.weight(1f);
+            shareParams.setMargins(uiKit.dp(Ui.S2), 0, 0, 0);
+            share.setOnClickListener(v -> exportLabPdf(true));
+            takeButtons.addView(share, shareParams);
+            take.addView(takeButtons);
+            labBody.addView(take);
+
+            setStatus("Lab measured " + modeTitle(mode).toLowerCase(Locale.US) + ". Nothing left this device.");
+        } catch (Throwable error) {
+            Log.i(TAG, "LAB_LAYOUT_FAILED " + error);
+            setStatus("The Lab result could not be drawn: " + error);
+        }
+    }
+
+    private void exportLabPdf(boolean share) {
+        if (lastLabBefore == null || lastLabAfter == null) {
+            return;
+        }
+        try {
+            File pdf = new File(getCacheDir(), "trustframe-lab.pdf");
+            writeLabPdf(lastLabBefore, lastLabAfter, lastLabMode, pdf);
+            Uri uri = publishPdf(pdf, "trustframe-lab.pdf");
+            Log.i(TAG, "PDF_READY lab bytes=" + pdf.length() + " shared=" + share + " uri=" + uri);
+            if (share && uri != null) {
+                Intent send = new Intent(Intent.ACTION_SEND);
+                send.setType("application/pdf");
+                send.putExtra(Intent.EXTRA_STREAM, uri);
+                send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                startActivity(Intent.createChooser(send, "Share the Lab result"));
+            } else if (uri != null) {
+                setStatus("Saved to Downloads/TrustFrame as trustframe-lab.pdf.");
+            } else {
+                setStatus("Saved inside the app's own folder: " + pdf.getAbsolutePath());
+            }
+        } catch (Throwable error) {
+            Log.i(TAG, "PDF_FAILED " + error);
+            setStatus("The Lab PDF could not be written: " + error);
+        }
+    }
+
+    private void writeLabPdf(JSONObject before, JSONObject after, String mode, File out) throws Exception {
+        PdfWriter writer = new PdfWriter();
+        writer.paragraph("TrustFrame Lab result", writer.title, 24, 2);
+        writer.paragraph("Written on this device by TrustFrame " + appVersionName()
+                + ", engine " + engineVersionText() + ".", writer.small, 12, 2);
+        writer.paragraph("One fixed transform, measured twice. This is what the transform did to the evidence, "
+                + "not a way to hide anything.", writer.small, 12, 12);
+
+        JSONObject beforeHead = before.getJSONObject("headline");
+        JSONObject afterHead = after.getJSONObject("headline");
+        JSONObject beforeVerdict = before.getJSONObject("verdict");
+        JSONObject afterVerdict = after.getJSONObject("verdict");
+        JSONObject beforeFile = before.optJSONObject("file");
+
+        writer.paragraph("Transform: " + modeTitle(mode), writer.bodyBold, 13, 3);
+        writer.paragraph("File: " + (beforeFile != null ? beforeFile.optString("name") : "image"), writer.small, 11, 8);
+        writer.paragraph("Before: AI-generated " + beforeHead.optInt("generated_pct") + "%  —  "
+                + beforeVerdict.optString("label") + "  —  confidence "
+                + beforeVerdict.optString("confidence"), writer.body, 12, 2);
+        writer.paragraph("After:  AI-generated " + afterHead.optInt("generated_pct") + "%  —  "
+                + afterVerdict.optString("label") + "  —  confidence "
+                + afterVerdict.optString("confidence"), writer.body, 12, 8);
+
+        JSONObject beforeDecay = before.optJSONObject("decay");
+        JSONObject afterDecay = after.optJSONObject("decay");
+        if (beforeDecay != null && afterDecay != null) {
+            writer.paragraph("Evidence still intact: " + beforeDecay.optInt("remaining_pct") + "% before, "
+                    + afterDecay.optInt("remaining_pct") + "% after", writer.body, 12, 10);
+        }
+
+        writer.paragraph("Layer by layer", writer.bodyBold, 14, 3);
+        JSONArray beforeLayers = before.optJSONArray("layers");
+        JSONArray afterLayers = after.optJSONArray("layers");
+        for (int i = 0; beforeLayers != null && i < beforeLayers.length(); i++) {
+            JSONObject layerBefore = beforeLayers.getJSONObject(i);
+            JSONObject layerAfter = afterLayers != null && i < afterLayers.length()
+                    ? afterLayers.getJSONObject(i) : null;
+            int scoreBefore = layerBefore.has("score") && !layerBefore.isNull("score")
+                    ? layerBefore.optInt("score") : -1;
+            int scoreAfter = layerAfter != null && layerAfter.has("score") && !layerAfter.isNull("score")
+                    ? layerAfter.optInt("score") : -1;
+            String beforeText = scoreBefore < 0 ? "not scored" : scoreBefore + " / 100";
+            String afterText = scoreAfter < 0 ? "not scored" : scoreAfter + " / 100";
+            writer.paragraph(layerBefore.optString("name") + ":  " + beforeText + "  →  " + afterText,
+                    writer.small, 11, 1);
+        }
+        writer.finish(out);
     }
 
     // ---------------------------------------------------------------- sanitize

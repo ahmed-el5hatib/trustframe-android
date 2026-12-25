@@ -1,4 +1,4 @@
-batch pdf bytes: 386043
+batch pdf bytes: 386039
 header: %PDF-1.4
-log: 12-24 11:07:01.681 10986 11012 I TrustFrame: BATCH_READY count=2 of=2
-12-24 11:07:01.781 10986 10986 I TrustFrame: PDF_READY batch bytes=386043 shared=false uri=content://media/external/downloads/19
+log: 12-25 11:00:06.131 10920 10945 I TrustFrame: BATCH_READY count=2 of=2
+12-25 11:00:06.255 10920 10920 I TrustFrame: PDF_READY batch bytes=386039 shared=false uri=content://media/external/downloads/19

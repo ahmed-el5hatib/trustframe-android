@@ -2,55 +2,63 @@ Starting: Intent { cmp=com.trustframe.app/.MainActivity (has extras) }
 Status: ok
 LaunchState: COLD
 Activity: com.trustframe.app/.MainActivity
-TotalTime: 1693
-WaitTime: 1728
+TotalTime: 1367
+WaitTime: 1380
 Complete
 foreground after 1s: --ez auto_sample true
 Starting: Intent { cmp=com.trustframe.app/.MainActivity (has extras) }
 Status: ok
 LaunchState: COLD
 Activity: com.trustframe.app/.MainActivity
-TotalTime: 1019
-WaitTime: 1020
+TotalTime: 1033
+WaitTime: 1035
 Complete
 foreground after 1s: --ez auto_sample true --ez auto_export true
 Starting: Intent { cmp=com.trustframe.app/.MainActivity (has extras) }
 Status: ok
 LaunchState: COLD
 Activity: com.trustframe.app/.MainActivity
-TotalTime: 740
-WaitTime: 742
+TotalTime: 969
+WaitTime: 970
 Complete
 foreground after 1s: --es auto_tab sanitize --es auto_sanitize roundtrip
 Starting: Intent { cmp=com.trustframe.app/.MainActivity (has extras) }
 Status: ok
 LaunchState: COLD
 Activity: com.trustframe.app/.MainActivity
-TotalTime: 750
-WaitTime: 752
+TotalTime: 836
+WaitTime: 838
 Complete
 foreground after 1s: --es auto_tab sanitize --ez auto_drawer true
 Starting: Intent { cmp=com.trustframe.app/.MainActivity (has extras) }
 Status: ok
 LaunchState: COLD
 Activity: com.trustframe.app/.MainActivity
-TotalTime: 875
-WaitTime: 878
+TotalTime: 1110
+WaitTime: 1115
 Complete
 foreground after 1s: --es auto_tab sanitize --ez auto_drawer true
 Starting: Intent { cmp=com.trustframe.app/.MainActivity (has extras) }
 Status: ok
 LaunchState: COLD
 Activity: com.trustframe.app/.MainActivity
-TotalTime: 920
-WaitTime: 922
+TotalTime: 957
+WaitTime: 970
 Complete
 foreground after 1s: --ez auto_sample true
 Starting: Intent { cmp=com.trustframe.app/.MainActivity (has extras) }
 Status: ok
 LaunchState: COLD
 Activity: com.trustframe.app/.MainActivity
-TotalTime: 737
-WaitTime: 740
+TotalTime: 960
+WaitTime: 963
 Complete
 foreground after 1s: --es auto_batch_paths batch-a.jpg,batch-b.png --ez auto_export true
+Starting: Intent { cmp=com.trustframe.app/.MainActivity (has extras) }
+Status: ok
+LaunchState: COLD
+Activity: com.trustframe.app/.MainActivity
+TotalTime: 942
+WaitTime: 942
+Complete
+foreground after 1s: --es auto_compare_paths batch-a.jpg,batch-b.png --ez auto_export true

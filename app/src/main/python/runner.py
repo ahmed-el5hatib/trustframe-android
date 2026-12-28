@@ -68,5 +68,11 @@ def sanitize_json(path, out_dir, mode):
     return sanitize_modes.apply_json(path, out_dir, mode)
 
 
+def rebuild_json(path, out_dir, transform):
+    """The desktop's own rebuild chain, run on the device and returned as JSON."""
+    from tfcore.rebuild import rebuild
+    return json.dumps(rebuild(path, out_dir, transform))
+
+
 def version():
     return ENGINE_VERSION

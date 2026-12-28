@@ -214,6 +214,26 @@ if [ "$(head -c 4 lab-report.pdf)" != "%PDF" ]; then
   exit 1
 fi
 
+echo "=== rebuild chain ==="
+launch --ez auto_rebuild true --ez auto_export true || exit 1
+for i in $(seq 1 300); do adb logcat -d -s TrustFrame:* | grep -q REBUILD_READY && break; sleep 1; done
+sleep 4
+adb exec-out screencap -p > rebuild-top.png
+for i in $(seq 1 14); do adb shell input swipe 540 1600 540 600 200; sleep 1; done
+sleep 2
+adb exec-out screencap -p > rebuild-buttons.png
+adb exec-out run-as com.trustframe.app cat cache/trustframe-rebuild.pdf > rebuild-report.pdf
+{
+  echo "rebuild pdf bytes: $(stat -c%s rebuild-report.pdf)"
+  echo "header: $(head -c 8 rebuild-report.pdf)"
+  echo "log: $(adb logcat -d -s TrustFrame:* | grep -E 'REBUILD_READY|PDF_READY rebuild' | tail -2)"
+} > rebuild-check.txt
+cat rebuild-check.txt
+if [ "$(head -c 4 rebuild-report.pdf)" != "%PDF" ]; then
+  echo "the rebuild export is not a PDF"
+  exit 1
+fi
+
 adb logcat -d > full-logcat.txt
 adb logcat -d -s TrustFrame:* TrustFrameTest:* > device-report.txt
 ls -la *.png *.txt

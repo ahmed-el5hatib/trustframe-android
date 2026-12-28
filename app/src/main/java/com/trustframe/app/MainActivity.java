@@ -88,6 +88,8 @@ public class MainActivity extends Activity {
     private String lastLabMode;
     private boolean autoExport;
     private LinearLayout batchResults;
+    private LinearLayout rebuildBody;
+    private JSONObject lastRebuild;
     private LinearLayout fileList;
     private LinearLayout modeList;
     private View scrim;
@@ -171,6 +173,13 @@ public class MainActivity extends Activity {
                 if (files.size() > 1) {
                     runBatch(files);
                 }
+            }
+            if (intent.getBooleanExtra("auto_rebuild", false)) {
+                ui.postDelayed(() -> {
+                    selectTab("sanitize");
+                    refreshNavRows();
+                    runRebuild();
+                }, 800);
             }
             String labMode = intent.getStringExtra("auto_lab_mode");
             if (labMode != null && labMode.length() > 0) {
@@ -1797,6 +1806,15 @@ public class MainActivity extends Activity {
         runRow.addView(run, uiKit.fill());
         screen.addView(runRow);
 
+        TextView rebuildButton = uiKit.button("Rebuild and record the chain", false);
+        LinearLayout.LayoutParams rebuildParams = uiKit.fill();
+        rebuildParams.setMargins(0, uiKit.dp(Ui.S2), 0, 0);
+        rebuildButton.setOnClickListener(v -> runRebuild());
+        screen.addView(rebuildButton, rebuildParams);
+
+        rebuildBody = uiKit.vertical();
+        screen.addView(rebuildBody);
+
         batchResults = uiKit.vertical();
         screen.addView(batchResults);
         paintModeRows();
@@ -2104,6 +2122,217 @@ public class MainActivity extends Activity {
         } finally {
             pendingSave = null;
         }
+    }
+
+    // ---------------------------------------------------------------- rebuild chain
+
+    private void runRebuild() {
+        setStatus("Rebuilding and recording the chain…");
+        worker.execute(() -> {
+            try {
+                File source = sanitizeInputs.isEmpty() ? sampleFile() : sanitizeInputs.get(0);
+                File outDir = new File(getCacheDir(), "rebuild");
+                if (!outDir.exists() && !outDir.mkdirs()) {
+                    throw new IllegalStateException("could not create " + outDir);
+                }
+                PyObject runner = Python.getInstance().getModule("runner");
+                String json = runner.callAttr("rebuild_json", source.getAbsolutePath(),
+                        outDir.getAbsolutePath(), "roundtrip_resize").toString();
+                JSONObject parsed = new JSONObject(json);
+                JSONArray chainArray = parsed.optJSONArray("chain");
+                JSONObject visualObject = parsed.optJSONObject("visual");
+                Log.i(TAG, "REBUILD_READY steps=" + (chainArray != null ? chainArray.length() : 0)
+                        + " ssim=" + (visualObject != null ? visualObject.optDouble("ssim") : -1));
+                ui.post(() -> {
+                    lastRebuild = parsed;
+                    renderRebuild(parsed);
+                    if (autoExport) {
+                        exportRebuildPdf(false);
+                    }
+                });
+            } catch (Throwable error) {
+                Log.i(TAG, "REBUILD_FAILED " + error);
+                final String message = String.valueOf(error);
+                ui.post(() -> setStatus("The rebuild could not run: " + message));
+            }
+        });
+    }
+
+    private void renderRebuild(JSONObject rebuild) {
+        rebuildBody.removeAllViews();
+        try {
+            JSONObject before = rebuild.optJSONObject("before");
+            JSONObject after = rebuild.optJSONObject("after");
+            JSONObject visual = rebuild.optJSONObject("visual");
+            JSONArray chain = rebuild.optJSONArray("chain");
+            JSONArray removed = rebuild.optJSONArray("removed_metadata");
+
+            LinearLayout card = uiKit.card();
+            card.addView(uiKit.sectionTitle("Rebuild chain"));
+            TextView label = uiKit.text(rebuild.optString("transform_label"), Ui.SECONDARY, Ui.INK, false);
+            label.setPadding(0, uiKit.dp(Ui.S1), 0, 0);
+            card.addView(label);
+
+            if (before != null && after != null) {
+                card.addView(labFigureRow("Before", before.optInt("generated_pct"),
+                        before.optString("verdict"), Ui.INK2));
+                card.addView(labFigureRow("After", after.optInt("generated_pct"),
+                        after.optString("verdict"), Ui.INK));
+            }
+            if (visual != null) {
+                TextView cost = uiKit.text("Visual cost: SSIM " + visual.optDouble("ssim", 0)
+                        + ", PSNR " + visual.optDouble("psnr", 0) + " dB",
+                        Ui.CAPTION, Ui.MUTED, false);
+                cost.setPadding(0, uiKit.dp(Ui.S2), 0, 0);
+                card.addView(cost);
+            }
+            rebuildBody.addView(card);
+
+            LinearLayout steps = uiKit.card();
+            steps.addView(uiKit.sectionTitle("Steps, in order"));
+            for (int i = 0; chain != null && i < chain.length(); i++) {
+                JSONObject step = chain.getJSONObject(i);
+                LinearLayout row = uiKit.horizontal();
+                row.setGravity(Gravity.TOP);
+                row.setPadding(0, uiKit.dp(Ui.S2), 0, uiKit.dp(Ui.S2));
+                TextView index = uiKit.text(step.optInt("index") + ".", Ui.CAPTION, Ui.MUTED, true);
+                index.setPaddingRelative(0, 0, uiKit.dp(Ui.S2), 0);
+                row.addView(index);
+                LinearLayout body = uiKit.vertical();
+                body.addView(uiKit.text(step.optString("action"), Ui.SECONDARY, Ui.INK, true));
+                TextView detail = uiKit.text(step.optString("detail"), Ui.CAPTION, Ui.INK2, false);
+                detail.setPadding(0, uiKit.dp(1), 0, 0);
+                body.addView(detail);
+                TextView when = uiKit.text(step.optString("at") + "  ·  engine "
+                        + step.optString("engine"), Ui.CAPTION, Ui.MUTED, false);
+                when.setPadding(0, uiKit.dp(1), 0, 0);
+                body.addView(when);
+                row.addView(body, uiKit.weight(1f));
+                steps.addView(row);
+                if (chain != null && i < chain.length() - 1) {
+                    steps.addView(uiKit.divider());
+                }
+            }
+            rebuildBody.addView(steps);
+
+            if (removed != null && removed.length() > 0) {
+                LinearLayout removedCard = uiKit.card();
+                removedCard.addView(uiKit.sectionTitle("Metadata removed"));
+                for (int i = 0; i < removed.length(); i++) {
+                    TextView item = uiKit.text("· " + removed.optString(i), Ui.SECONDARY, Ui.INK2, false);
+                    item.setPadding(0, uiKit.dp(Ui.S1), 0, 0);
+                    removedCard.addView(item);
+                }
+                rebuildBody.addView(removedCard);
+            }
+
+            LinearLayout noteCard = uiKit.softCard();
+            noteCard.addView(uiKit.sectionTitle("What this chain does and does not do"));
+            TextView note = uiKit.text(rebuild.optString("note"), Ui.SECONDARY, Ui.INK2, false);
+            note.setPadding(0, uiKit.dp(Ui.S1), 0, 0);
+            noteCard.addView(note);
+            rebuildBody.addView(noteCard);
+
+            LinearLayout take = uiKit.card();
+            take.addView(uiKit.sectionTitle("Take the chain with you"));
+            TextView takeNote = uiKit.text(
+                    "A PDF of the chain, written on this device. Nothing is uploaded.",
+                    Ui.SECONDARY, Ui.INK2, false);
+            takeNote.setPadding(0, uiKit.dp(Ui.S1), 0, 0);
+            take.addView(takeNote);
+            LinearLayout buttons = uiKit.horizontal();
+            buttons.setPadding(0, uiKit.dp(Ui.S3), 0, 0);
+            TextView save = uiKit.button("Save PDF", false);
+            save.setOnClickListener(v -> exportRebuildPdf(false));
+            buttons.addView(save, uiKit.weight(1f));
+            TextView share = uiKit.button("Share PDF", true);
+            LinearLayout.LayoutParams shareParams = uiKit.weight(1f);
+            shareParams.setMargins(uiKit.dp(Ui.S2), 0, 0, 0);
+            share.setOnClickListener(v -> exportRebuildPdf(true));
+            buttons.addView(share, shareParams);
+            take.addView(buttons);
+            rebuildBody.addView(take);
+
+            setStatus("Rebuild chain recorded. Nothing left this device.");
+        } catch (Throwable error) {
+            Log.i(TAG, "REBUILD_LAYOUT_FAILED " + error);
+            setStatus("The chain was recorded but could not be drawn: " + error);
+        }
+    }
+
+    private void exportRebuildPdf(boolean share) {
+        if (lastRebuild == null) {
+            return;
+        }
+        try {
+            File pdf = new File(getCacheDir(), "trustframe-rebuild.pdf");
+            writeRebuildPdf(lastRebuild, pdf);
+            Uri uri = publishPdf(pdf, "trustframe-rebuild.pdf");
+            Log.i(TAG, "PDF_READY rebuild bytes=" + pdf.length() + " shared=" + share + " uri=" + uri);
+            if (share && uri != null) {
+                Intent send = new Intent(Intent.ACTION_SEND);
+                send.setType("application/pdf");
+                send.putExtra(Intent.EXTRA_STREAM, uri);
+                send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                startActivity(Intent.createChooser(send, "Share the rebuild chain"));
+            } else if (uri != null) {
+                setStatus("Saved to Downloads/TrustFrame as trustframe-rebuild.pdf.");
+            } else {
+                setStatus("Saved inside the app's own folder: " + pdf.getAbsolutePath());
+            }
+        } catch (Throwable error) {
+            Log.i(TAG, "PDF_FAILED " + error);
+            setStatus("The rebuild PDF could not be written: " + error);
+        }
+    }
+
+    private void writeRebuildPdf(JSONObject rebuild, File out) throws Exception {
+        PdfWriter writer = new PdfWriter();
+        writer.paragraph("TrustFrame rebuild chain", writer.title, 24, 2);
+        writer.paragraph("Written on this device by TrustFrame " + appVersionName()
+                + ", engine " + engineVersionText() + ".", writer.small, 12, 2);
+        writer.paragraph("Every step that produced this file, in order, with what it did.",
+                writer.small, 12, 12);
+
+        writer.paragraph("Transform: " + rebuild.optString("transform_label"), writer.bodyBold, 13, 3);
+        JSONObject before = rebuild.optJSONObject("before");
+        JSONObject after = rebuild.optJSONObject("after");
+        if (before != null) {
+            writer.paragraph("Before: AI-generated " + before.optInt("generated_pct") + "%  —  "
+                    + before.optString("verdict"), writer.body, 12, 2);
+        }
+        if (after != null) {
+            writer.paragraph("After:  AI-generated " + after.optInt("generated_pct") + "%  —  "
+                    + after.optString("verdict"), writer.body, 12, 2);
+        }
+        JSONObject visual = rebuild.optJSONObject("visual");
+        if (visual != null) {
+            writer.paragraph("Visual cost: SSIM " + visual.optDouble("ssim", 0) + ", PSNR "
+                    + visual.optDouble("psnr", 0) + " dB", writer.small, 11, 10);
+        }
+
+        writer.paragraph("Steps", writer.bodyBold, 14, 3);
+        JSONArray chain = rebuild.optJSONArray("chain");
+        for (int i = 0; chain != null && i < chain.length(); i++) {
+            JSONObject step = chain.getJSONObject(i);
+            writer.paragraph(step.optInt("index") + ". " + step.optString("action") + "  —  "
+                    + step.optString("detail"), writer.small, 11, 1);
+            writer.paragraph("   " + step.optString("at") + "  ·  engine "
+                    + step.optString("engine"), writer.small, 10, 2);
+        }
+
+        JSONArray removed = rebuild.optJSONArray("removed_metadata");
+        if (removed != null && removed.length() > 0) {
+            writer.paragraph("Metadata removed", writer.bodyBold, 13, 2);
+            for (int i = 0; i < removed.length(); i++) {
+                writer.paragraph("· " + removed.optString(i), writer.small, 11, 1);
+            }
+            writer.space(6);
+        }
+
+        writer.paragraph("What this chain does and does not do", writer.bodyBold, 13, 2);
+        writer.paragraph(rebuild.optString("note"), writer.small, 11, 1);
+        writer.finish(out);
     }
 
     // ---------------------------------------------------------------- settings, about, record

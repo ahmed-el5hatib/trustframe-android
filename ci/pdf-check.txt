@@ -1,4 +1,4 @@
-pdf bytes: 377189
+pdf bytes: 377188
 header: %PDF-1.4
 pages: 3
-app log: 12-25 13:02:19.750  6347  6347 I TrustFrame: PDF_READY bytes=377189 shared=false uri=content://media/external/downloads/18
+app log: 12-28 11:57:23.675  6003  6003 I TrustFrame: PDF_READY bytes=377188 shared=false uri=content://media/external/downloads/18

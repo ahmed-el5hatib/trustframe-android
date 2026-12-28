@@ -1,0 +1,4 @@
+rebuild pdf bytes: 371080
+header: %PDF-1.4
+log: 12-28 12:03:50.313 11737 11763 I TrustFrame: REBUILD_READY steps=4 ssim=0.974
+12-28 12:03:50.394 11737 11737 I TrustFrame: PDF_READY rebuild bytes=371080 shared=false uri=content://media/external/downloads/22

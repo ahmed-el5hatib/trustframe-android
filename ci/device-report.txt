@@ -1,14 +1,15 @@
---------- beginning of main
 --------- beginning of kernel
 --------- beginning of system
-12-28 11:57:15.823  5506  5539 I TrustFrame: REPORT_READY took_ms=6061 bytes=16387
-12-28 11:57:23.549  6003  6028 I TrustFrame: REPORT_READY took_ms=3337 bytes=16387
-12-28 11:57:23.675  6003  6003 I TrustFrame: PDF_READY bytes=377188 shared=false uri=content://media/external/downloads/18
-12-28 12:01:56.670 10871 10895 I TrustFrame: BATCH_READY count=2 of=2
-12-28 12:01:56.822 10871 10871 I TrustFrame: PDF_READY batch bytes=386040 shared=false uri=content://media/external/downloads/19
-12-28 12:02:27.335 11242 11268 I TrustFrame: COMPARE_READY count=2 of=2
-12-28 12:02:27.443 11242 11242 I TrustFrame: PDF_READY compare bytes=386331 shared=false uri=content://media/external/downloads/20
-12-28 12:03:12.424 11456 11480 I TrustFrame: LAB_READY mode=roundtrip before_ai=30 after_ai=30
-12-28 12:03:12.548 11456 11456 I TrustFrame: PDF_READY lab bytes=731061 shared=false uri=content://media/external/downloads/21
-12-28 12:03:50.313 11737 11763 I TrustFrame: REBUILD_READY steps=4 ssim=0.974
-12-28 12:03:50.394 11737 11737 I TrustFrame: PDF_READY rebuild bytes=371080 shared=false uri=content://media/external/downloads/22
+--------- beginning of main
+12-28 12:15:50.560  5638  5697 I TrustFrame: REPORT_READY took_ms=3593 bytes=16387
+12-28 12:15:58.135  5876  5902 I TrustFrame: REPORT_READY took_ms=2675 bytes=16387
+12-28 12:15:58.248  5876  5876 I TrustFrame: PDF_READY bytes=377190 shared=false uri=content://media/external/downloads/18
+12-28 12:20:23.576 10833 10858 I TrustFrame: REPORT_READY took_ms=2566 bytes=16387
+12-28 12:20:28.371 10891 10916 I TrustFrame: BATCH_READY count=2 of=2
+12-28 12:20:28.486 10891 10891 I TrustFrame: PDF_READY batch bytes=386044 shared=false uri=content://media/external/downloads/19
+12-28 12:20:57.302 11293 11318 I TrustFrame: COMPARE_READY count=2 of=2
+12-28 12:20:57.389 11293 11293 I TrustFrame: PDF_READY compare bytes=386339 shared=false uri=content://media/external/downloads/20
+12-28 12:21:37.603 11500 11525 I TrustFrame: LAB_READY mode=roundtrip before_ai=30 after_ai=30
+12-28 12:21:37.697 11500 11500 I TrustFrame: PDF_READY lab bytes=731061 shared=false uri=content://media/external/downloads/21
+12-28 12:22:13.433 11770 11795 I TrustFrame: REBUILD_READY steps=4 ssim=0.974
+12-28 12:22:13.502 11770 11770 I TrustFrame: PDF_READY rebuild bytes=371085 shared=false uri=content://media/external/downloads/22

@@ -2196,6 +2196,9 @@ public class MainActivity extends Activity {
                 row.setGravity(Gravity.TOP);
                 row.setPadding(0, uiKit.dp(Ui.S2), 0, uiKit.dp(Ui.S2));
                 TextView index = uiKit.text(step.optInt("index") + ".", Ui.CAPTION, Ui.MUTED, true);
+                // A number with a trailing dot is direction-sensitive: keep it LTR so RTL does not
+                // render "1." as ".1".
+                index.setTextDirection(View.TEXT_DIRECTION_LTR);
                 index.setPaddingRelative(0, 0, uiKit.dp(Ui.S2), 0);
                 row.addView(index);
                 LinearLayout body = uiKit.vertical();

@@ -132,7 +132,7 @@ jobs:
         run: |
           set -euo pipefail
           curl -sSL -o previous.apk \
-            https://github.com/ahmed-el5hatib/trustframe-android/releases/download/android-v0.1.11/app-debug.apk
+            https://github.com/ahmed-el5hatib/trustframe-android/releases/download/android-v0.1.12/app-debug.apk
           ls -l previous.apk
 
       - name: Run the app and the engine test on an emulator
